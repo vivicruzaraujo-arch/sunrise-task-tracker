@@ -42,12 +42,14 @@ export interface DayData {
   food: FoodItem[];
   expenses: Expense[];
   reading: ReadingDay;
+  water: number;
 }
 
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
   spendMax: number;
+  waterGoal: number;
   readingTime: string; // "21:00-22:00"
   studyTime: string;
   currentBook: { title: string; page: number; total: number };
