@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type Priority = "Alta" | "Média" | "Baixa";
 export type TaskKind = "work" | "personal";
+export type RecurrenceFrequency = "daily" | "weekdays" | "weekly";
 export interface Task {
   id: string;
   title: string;
@@ -9,6 +10,17 @@ export interface Task {
   priority: Priority;
   done: boolean;
   kind: TaskKind;
+  recurringId?: string;
+}
+export interface RecurringTask {
+  id: string;
+  title: string;
+  time?: string;
+  priority: Priority;
+  kind: TaskKind;
+  frequency: RecurrenceFrequency;
+  startDate: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD, undefined = nunca
 }
 export interface Exercise {
   id: string;
@@ -43,6 +55,8 @@ export interface DayData {
   expenses: Expense[];
   reading: ReadingDay;
   water: number;
+  recurringDone: string[]; // recurring task ids marked done on this day
+  recurringSkipped: string[]; // recurring task ids removed for this day only
 }
 
 export interface Settings {
@@ -60,6 +74,7 @@ const SETTINGS_KEY = "routine.settings.v1";
 
 interface DB {
   days: Record<string, DayData>;
+  recurring: RecurringTask[];
 }
 
 const EMPTY_DAY: DayData = {
@@ -69,6 +84,8 @@ const EMPTY_DAY: DayData = {
   expenses: [],
   reading: { pages: 0 },
   water: 0,
+  recurringDone: [],
+  recurringSkipped: [],
 };
 const emptyDay = (): DayData => ({
   tasks: [],
@@ -77,6 +94,8 @@ const emptyDay = (): DayData => ({
   expenses: [],
   reading: { pages: 0 },
   water: 0,
+  recurringDone: [],
+  recurringSkipped: [],
 });
 
 const defaultSettings: Settings = {
@@ -90,12 +109,14 @@ const defaultSettings: Settings = {
 };
 
 function loadDB(): DB {
-  if (typeof window === "undefined") return { days: {} };
+  if (typeof window === "undefined") return { days: {}, recurring: [] };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : { days: {} };
+    if (!raw) return { days: {}, recurring: [] };
+    const parsed = JSON.parse(raw) as Partial<DB>;
+    return { days: parsed.days ?? {}, recurring: parsed.recurring ?? [] };
   } catch {
-    return { days: {} };
+    return { days: {}, recurring: [] };
   }
 }
 function loadSettings(): Settings {
