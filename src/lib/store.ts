@@ -1,0 +1,267 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+export type Priority = "Alta" | "Média" | "Baixa";
+export type TaskKind = "work" | "personal";
+export interface Task {
+  id: string;
+  title: string;
+  time?: string; // HH:MM
+  priority: Priority;
+  done: boolean;
+  kind: TaskKind;
+}
+export interface Exercise {
+  id: string;
+  title: string;
+  time?: string;
+  done: boolean;
+}
+export type MealKey = "breakfast" | "lunch" | "snack" | "dinner";
+export interface FoodItem {
+  id: string;
+  meal: MealKey;
+  name: string;
+  kcal: number;
+}
+export type ExpenseCategory = "Alimentação" | "Transporte" | "Lazer" | "Saúde" | "Outros";
+export interface Expense {
+  id: string;
+  desc: string;
+  amount: number;
+  category: ExpenseCategory;
+}
+export interface ReadingDay {
+  pages: number;
+}
+
+export interface DayData {
+  tasks: Task[];
+  exercises: Exercise[];
+  food: FoodItem[];
+  expenses: Expense[];
+  reading: ReadingDay;
+}
+
+export interface Settings {
+  kcalGoal: number;
+  pagesGoal: number;
+  spendMax: number;
+  readingTime: string; // "21:00-22:00"
+  studyTime: string;
+  currentBook: { title: string; page: number; total: number };
+}
+
+const STORAGE_KEY = "routine.v1";
+const SETTINGS_KEY = "routine.settings.v1";
+
+interface DB {
+  days: Record<string, DayData>;
+}
+
+const emptyDay = (): DayData => ({
+  tasks: [],
+  exercises: [],
+  food: [],
+  expenses: [],
+  reading: { pages: 0 },
+});
+
+const defaultSettings: Settings = {
+  kcalGoal: 2000,
+  pagesGoal: 20,
+  spendMax: 100,
+  readingTime: "21:00-22:00",
+  studyTime: "19:00-20:00",
+  currentBook: { title: "Meu livro atual", page: 87, total: 320 },
+};
+
+function loadDB(): DB {
+  if (typeof window === "undefined") return { days: {} };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { days: {} };
+  } catch {
+    return { days: {} };
+  }
+}
+function loadSettings(): Settings {
+  if (typeof window === "undefined") return defaultSettings;
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? { ...defaultSettings, ...JSON.parse(raw) } : defaultSettings;
+  } catch {
+    return defaultSettings;
+  }
+}
+
+let db: DB = { days: {} };
+let settings: Settings = defaultSettings;
+let initialized = false;
+const listeners = new Set<() => void>();
+
+function ensureInit() {
+  if (initialized || typeof window === "undefined") return;
+  db = loadDB();
+  settings = loadSettings();
+  initialized = true;
+}
+function persist() {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+function persistSettings() {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+function emit() {
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function todayKey(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function getDay(key: string): DayData {
+  ensureInit();
+  return db.days[key] ?? emptyDay();
+}
+
+function mutateDay(key: string, fn: (d: DayData) => void) {
+  ensureInit();
+  const current = db.days[key] ?? emptyDay();
+  const next = JSON.parse(JSON.stringify(current)) as DayData;
+  fn(next);
+  db.days[key] = next;
+  persist();
+  emit();
+}
+
+export const actions = {
+  addTask(key: string, t: Omit<Task, "id" | "done">) {
+    mutateDay(key, (d) => {
+      d.tasks.push({ ...t, id: crypto.randomUUID(), done: false });
+    });
+  },
+  toggleTask(key: string, id: string) {
+    mutateDay(key, (d) => {
+      const t = d.tasks.find((x) => x.id === id);
+      if (t) t.done = !t.done;
+    });
+  },
+  removeTask(key: string, id: string) {
+    mutateDay(key, (d) => {
+      d.tasks = d.tasks.filter((x) => x.id !== id);
+    });
+  },
+  addExercise(key: string, e: Omit<Exercise, "id" | "done">) {
+    mutateDay(key, (d) => {
+      d.exercises.push({ ...e, id: crypto.randomUUID(), done: false });
+    });
+  },
+  toggleExercise(key: string, id: string) {
+    mutateDay(key, (d) => {
+      const e = d.exercises.find((x) => x.id === id);
+      if (e) e.done = !e.done;
+    });
+  },
+  removeExercise(key: string, id: string) {
+    mutateDay(key, (d) => {
+      d.exercises = d.exercises.filter((x) => x.id !== id);
+    });
+  },
+  addFood(key: string, f: Omit<FoodItem, "id">) {
+    mutateDay(key, (d) => {
+      d.food.push({ ...f, id: crypto.randomUUID() });
+    });
+  },
+  removeFood(key: string, id: string) {
+    mutateDay(key, (d) => {
+      d.food = d.food.filter((x) => x.id !== id);
+    });
+  },
+  addExpense(key: string, e: Omit<Expense, "id">) {
+    mutateDay(key, (d) => {
+      d.expenses.push({ ...e, id: crypto.randomUUID() });
+    });
+  },
+  removeExpense(key: string, id: string) {
+    mutateDay(key, (d) => {
+      d.expenses = d.expenses.filter((x) => x.id !== id);
+    });
+  },
+  setPages(key: string, pages: number) {
+    mutateDay(key, (d) => {
+      d.reading.pages = Math.max(0, pages);
+    });
+  },
+  updateSettings(patch: Partial<Settings>) {
+    ensureInit();
+    settings = { ...settings, ...patch };
+    persistSettings();
+    emit();
+  },
+};
+
+export function useDay(key: string): DayData {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.days[key] ?? emptyDay();
+    },
+    () => emptyDay(),
+  );
+}
+
+export function useAllDays(): Record<string, DayData> {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.days;
+    },
+    () => ({}),
+  );
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return settings;
+    },
+    () => defaultSettings,
+  );
+}
+
+export function useToday(): string {
+  const [key, setKey] = useState(() => todayKey());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const k = todayKey();
+      setKey((prev) => (prev !== k ? k : prev));
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return key;
+}
+
+export function summarize(d: DayData) {
+  return {
+    tasksDone: d.tasks.filter((t) => t.done).length,
+    tasksTotal: d.tasks.length,
+    kcal: d.food.reduce((s, f) => s + (Number(f.kcal) || 0), 0),
+    spent: d.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+    pages: d.reading.pages,
+    exercisesDone: d.exercises.filter((e) => e.done).length,
+    exercisesTotal: d.exercises.length,
+  };
+}
