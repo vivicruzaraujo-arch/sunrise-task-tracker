@@ -83,7 +83,7 @@ const defaultSettings: Settings = {
   kcalGoal: 2000,
   pagesGoal: 20,
   spendMax: 100,
-  waterGoal: 8,
+  waterGoal: 2.5,
   readingTime: "21:00-22:00",
   studyTime: "19:00-20:00",
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
@@ -215,9 +215,9 @@ export const actions = {
       d.reading.pages = Math.max(0, pages);
     });
   },
-  setWater(key: string, cups: number) {
+  setWater(key: string, liters: number) {
     mutateDay(key, (d) => {
-      d.water = Math.max(0, Math.floor(cups));
+      d.water = Math.max(0, Math.round(liters * 100) / 100);
     });
   },
   updateSettings(patch: Partial<Settings>) {
