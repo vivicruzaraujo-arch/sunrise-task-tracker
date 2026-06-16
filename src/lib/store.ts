@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type Priority = "Alta" | "Média" | "Baixa";
 export type TaskKind = "work" | "personal";
+export type RecurrenceFrequency = "daily" | "weekdays" | "weekly";
 export interface Task {
   id: string;
   title: string;
@@ -9,6 +10,17 @@ export interface Task {
   priority: Priority;
   done: boolean;
   kind: TaskKind;
+  recurringId?: string;
+}
+export interface RecurringTask {
+  id: string;
+  title: string;
+  time?: string;
+  priority: Priority;
+  kind: TaskKind;
+  frequency: RecurrenceFrequency;
+  startDate: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD, undefined = nunca
 }
 export interface Exercise {
   id: string;
@@ -43,6 +55,8 @@ export interface DayData {
   expenses: Expense[];
   reading: ReadingDay;
   water: number;
+  recurringDone: string[]; // recurring task ids marked done on this day
+  recurringSkipped: string[]; // recurring task ids removed for this day only
 }
 
 export interface Settings {
@@ -60,6 +74,7 @@ const SETTINGS_KEY = "routine.settings.v1";
 
 interface DB {
   days: Record<string, DayData>;
+  recurring: RecurringTask[];
 }
 
 const EMPTY_DAY: DayData = {
@@ -69,6 +84,8 @@ const EMPTY_DAY: DayData = {
   expenses: [],
   reading: { pages: 0 },
   water: 0,
+  recurringDone: [],
+  recurringSkipped: [],
 };
 const emptyDay = (): DayData => ({
   tasks: [],
@@ -77,6 +94,8 @@ const emptyDay = (): DayData => ({
   expenses: [],
   reading: { pages: 0 },
   water: 0,
+  recurringDone: [],
+  recurringSkipped: [],
 });
 
 const defaultSettings: Settings = {
@@ -90,12 +109,14 @@ const defaultSettings: Settings = {
 };
 
 function loadDB(): DB {
-  if (typeof window === "undefined") return { days: {} };
+  if (typeof window === "undefined") return { days: {}, recurring: [] };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : { days: {} };
+    if (!raw) return { days: {}, recurring: [] };
+    const parsed = JSON.parse(raw) as Partial<DB>;
+    return { days: parsed.days ?? {}, recurring: parsed.recurring ?? [] };
   } catch {
-    return { days: {} };
+    return { days: {}, recurring: [] };
   }
 }
 function loadSettings(): Settings {
@@ -108,7 +129,7 @@ function loadSettings(): Settings {
   }
 }
 
-let db: DB = { days: {} };
+let db: DB = { days: {}, recurring: [] };
 let settings: Settings = defaultSettings;
 let initialized = false;
 const listeners = new Set<() => void>();
@@ -226,7 +247,86 @@ export const actions = {
     persistSettings();
     emit();
   },
+  addRecurring(r: Omit<RecurringTask, "id">) {
+    ensureInit();
+    db.recurring.push({ ...r, id: crypto.randomUUID() });
+    persist();
+    emit();
+  },
+  removeRecurring(id: string) {
+    ensureInit();
+    db.recurring = db.recurring.filter((r) => r.id !== id);
+    persist();
+    emit();
+  },
+  toggleRecurringDone(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringDone) d.recurringDone = [];
+      const i = d.recurringDone.indexOf(recId);
+      if (i >= 0) d.recurringDone.splice(i, 1);
+      else d.recurringDone.push(recId);
+    });
+  },
+  skipRecurringForDay(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringSkipped) d.recurringSkipped = [];
+      if (!d.recurringSkipped.includes(recId)) d.recurringSkipped.push(recId);
+      if (d.recurringDone)
+        d.recurringDone = d.recurringDone.filter((id) => id !== recId);
+    });
+  },
 };
+
+const EMPTY_RECURRING: RecurringTask[] = [];
+
+export function useRecurring(): RecurringTask[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.recurring;
+    },
+    () => EMPTY_RECURRING,
+  );
+}
+
+function parseDateKey(key: string): Date {
+  return new Date(key + "T00:00:00");
+}
+
+export function recurringAppliesOn(r: RecurringTask, dateKey: string): boolean {
+  if (dateKey < r.startDate) return false;
+  if (r.endDate && dateKey > r.endDate) return false;
+  const dow = parseDateKey(dateKey).getDay(); // 0=dom .. 6=sáb
+  switch (r.frequency) {
+    case "daily":
+      return true;
+    case "weekdays":
+      return dow >= 1 && dow <= 5;
+    case "weekly":
+      return dow === parseDateKey(r.startDate).getDay();
+  }
+}
+
+export function expandRecurringForDay(
+  dateKey: string,
+  recurring: RecurringTask[],
+  day: DayData,
+): Task[] {
+  const done = day.recurringDone ?? [];
+  const skipped = day.recurringSkipped ?? [];
+  return recurring
+    .filter((r) => !skipped.includes(r.id) && recurringAppliesOn(r, dateKey))
+    .map<Task>((r) => ({
+      id: `rec:${r.id}:${dateKey}`,
+      title: r.title,
+      time: r.time,
+      priority: r.priority,
+      kind: r.kind,
+      done: done.includes(r.id),
+      recurringId: r.id,
+    }));
+}
 
 const EMPTY_DAYS: Record<string, DayData> = {};
 

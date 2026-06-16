@@ -6,7 +6,14 @@ import { FoodSection } from "@/components/sections/FoodSection";
 import { FinanceSection } from "@/components/sections/FinanceSection";
 import { ReadingSection } from "@/components/sections/ReadingSection";
 import { WaterSection } from "@/components/sections/WaterSection";
-import { useDay, useToday, useSettings, summarize } from "@/lib/store";
+import {
+  useDay,
+  useToday,
+  useSettings,
+  useRecurring,
+  expandRecurringForDay,
+  summarize,
+} from "@/lib/store";
 import { Flame, Wallet, BookOpen, CheckCircle2, Droplet } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -36,8 +43,11 @@ function TodayPage() {
     year: "numeric",
   });
 
-  const work = day.tasks.filter((t) => t.kind === "work");
-  const personal = day.tasks.filter((t) => t.kind === "personal");
+  const recurring = useRecurring();
+  const recurringTasks = expandRecurringForDay(dateKey, recurring, day);
+  const allTasks = [...day.tasks, ...recurringTasks];
+  const work = allTasks.filter((t) => t.kind === "work");
+  const personal = allTasks.filter((t) => t.kind === "personal");
 
   return (
     <AppLayout>
@@ -57,7 +67,7 @@ function TodayPage() {
           <Stat
             icon={<CheckCircle2 size={14} />}
             label="Tarefas"
-            value={`${sum.tasksDone}/${sum.tasksTotal}`}
+            value={`${allTasks.filter((t) => t.done).length}/${allTasks.length}`}
             accent="var(--pink)"
           />
           <Stat
