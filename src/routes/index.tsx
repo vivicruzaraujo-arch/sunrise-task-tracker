@@ -81,7 +81,7 @@ function TodayPage() {
           <Stat
             icon={<Droplet size={14} />}
             label="Água"
-            value={`${sum.water} / ${settings.waterGoal} copos`}
+            value={`${(Math.round(sum.water * 10) / 10).toFixed(1)} / ${settings.waterGoal} L`}
             accent="var(--teal)"
           />
         </div>
@@ -94,7 +94,7 @@ function TodayPage() {
           <ReadingSection dateKey={dateKey} data={day} />
           <div className="grid gap-5 content-start">
             <FinanceSection dateKey={dateKey} expenses={day.expenses} />
-            <WaterSection dateKey={dateKey} cups={day.water ?? 0} />
+            <WaterSection dateKey={dateKey} liters={day.water ?? 0} />
           </div>
         </div>
       </div>

@@ -14,6 +14,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { useAllDays, useSettings, todayKey, type DayData } from "@/lib/store";
 
 const BASAL_KCAL = 1250;
+const NEAT_KCAL = 400;
 
 export const Route = createFileRoute("/semana")({
   head: () => ({
@@ -91,7 +92,7 @@ function WeekPage() {
       (s, e) => s + (Number(e.kcal) || 0),
       0,
     );
-    const burned = BASAL_KCAL + burnedFromExercise;
+    const burned = BASAL_KCAL + NEAT_KCAL + burnedFromExercise;
     return { consumed, burned, delta: consumed - burned };
   });
   const totalDelta = calories.reduce((s, c) => s + c.delta, 0);
@@ -129,7 +130,7 @@ function WeekPage() {
   // Water
   const waterByDay = week.map((d) => d.data.water ?? 0);
   const avgWater = waterByDay.reduce((s, n) => s + n, 0) / 7;
-  const goal = settings.waterGoal || 8;
+  const goal = settings.waterGoal || 2.5;
   const daysMetGoal = waterByDay.filter((n) => n >= goal).length;
 
   const start = week[0].date;
@@ -186,7 +187,7 @@ function WeekPage() {
                 color={totalDelta >= 0 ? "var(--pink)" : "var(--teal)"}
               />
               <span className="text-[11px] text-muted-foreground">
-                Basal {BASAL_KCAL} kcal/dia
+                Basal {BASAL_KCAL} + NEAT {NEAT_KCAL} kcal/dia
               </span>
             </div>
             <ul className="mt-4 space-y-1.5">
@@ -330,9 +331,9 @@ function WeekPage() {
                   Média / dia
                 </p>
                 <p className="font-serif text-3xl mt-1 text-[color:var(--teal-deep)]">
-                  {avgWater.toFixed(1)}
+                  {avgWater.toFixed(1)}<span className="text-base text-muted-foreground ml-1">L</span>
                 </p>
-                <p className="text-[11px] text-muted-foreground">copos</p>
+                <p className="text-[11px] text-muted-foreground">por dia</p>
               </div>
               <div className="rounded-lg bg-[color:var(--pink-bg)] p-4">
                 <p className="text-[10px] uppercase tracking-wider text-[color:var(--pink)] font-medium">
@@ -341,7 +342,7 @@ function WeekPage() {
                 <p className="font-serif text-3xl mt-1">
                   {daysMetGoal}<span className="text-base text-muted-foreground">/7</span>
                 </p>
-                <p className="text-[11px] text-muted-foreground">dias ≥ {goal} copos</p>
+                <p className="text-[11px] text-muted-foreground">dias ≥ {goal.toFixed(1)} L</p>
               </div>
             </div>
             <div className="mt-4 flex items-end gap-2 h-20">

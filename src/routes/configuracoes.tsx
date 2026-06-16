@@ -67,10 +67,11 @@ function SettingsPage() {
                 className="input"
               />
             </Field>
-            <Field label="Meta de copos de água">
+            <Field label="Meta de litros de água (L)">
               <input
                 type="number"
-                min={1}
+                min={0.5}
+                step={0.1}
                 value={form.waterGoal}
                 onChange={(e) => setForm({ ...form, waterGoal: Number(e.target.value) })}
                 className="input"
