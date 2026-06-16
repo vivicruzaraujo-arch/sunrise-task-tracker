@@ -215,6 +215,11 @@ export const actions = {
       d.reading.pages = Math.max(0, pages);
     });
   },
+  setWater(key: string, cups: number) {
+    mutateDay(key, (d) => {
+      d.water = Math.max(0, Math.floor(cups));
+    });
+  },
   updateSettings(patch: Partial<Settings>) {
     ensureInit();
     settings = { ...settings, ...patch };
