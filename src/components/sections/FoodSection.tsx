@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { Plus, Trash2, Apple } from "lucide-react";
+import { actions, type FoodItem, type MealKey, useSettings } from "@/lib/store";
+import { SectionCard, Progress } from "../SectionCard";
+
+const meals: { key: MealKey; label: string }[] = [
+  { key: "breakfast", label: "Café" },
+  { key: "lunch", label: "Almoço" },
+  { key: "snack", label: "Lanche" },
+  { key: "dinner", label: "Jantar" },
+];
+
+export function FoodSection({
+  dateKey,
+  food,
+}: {
+  dateKey: string;
+  food: FoodItem[];
+}) {
+  const settings = useSettings();
+  const [active, setActive] = useState<MealKey>("breakfast");
+  const [name, setName] = useState("");
+  const [kcal, setKcal] = useState("");
+
+  const total = food.reduce((s, f) => s + (Number(f.kcal) || 0), 0);
+  const pct = (total / settings.kcalGoal) * 100;
+
+  function add() {
+    if (!name.trim() || !kcal) return;
+    actions.addFood(dateKey, {
+      meal: active,
+      name: name.trim(),
+      kcal: Number(kcal) || 0,
+    });
+    setName("");
+    setKcal("");
+  }
+
+  const filtered = food.filter((f) => f.meal === active);
+
+  return (
+    <SectionCard
+      title="Alimentação & calorias"
+      accent="pink"
+      icon={<Apple size={18} className="text-[color:var(--pink)]" />}
+      right={
+        <span className="text-xs whitespace-nowrap">
+          <span className="font-medium text-[color:var(--pink)]">{total}</span>
+          <span className="text-muted-foreground"> / {settings.kcalGoal} kcal</span>
+        </span>
+      }
+    >
+      <Progress value={pct} color="pink" />
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {meals.map((m) => (
+          <button
+            key={m.key}
+            onClick={() => setActive(m.key)}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
+              active === m.key
+                ? "bg-[color:var(--pink)] text-white"
+                : "bg-[color:var(--pink-bg)] text-[color:var(--teal-deep)] hover:opacity-80"
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <ul className="mt-4 divide-y divide-border">
+        {filtered.length === 0 && (
+          <li className="text-sm text-muted-foreground py-3">
+            Nada registrado em {meals.find((m) => m.key === active)?.label}.
+          </li>
+        )}
+        {filtered.map((f) => (
+          <li key={f.id} className="flex items-center gap-3 py-2.5 group">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm">{f.name}</p>
+            </div>
+            <span className="text-sm font-medium text-[color:var(--pink)]">
+              {f.kcal} kcal
+            </span>
+            <button
+              onClick={() => actions.removeFood(dateKey, f.id)}
+              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+            >
+              <Trash2 size={15} />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Alimento"
+          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+        />
+        <input
+          value={kcal}
+          onChange={(e) => setKcal(e.target.value)}
+          type="number"
+          placeholder="kcal"
+          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+        />
+        <button
+          onClick={add}
+          className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
+        >
+          <Plus size={16} /> Adicionar
+        </button>
+      </div>
+    </SectionCard>
+  );
+}
