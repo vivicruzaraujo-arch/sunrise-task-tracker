@@ -67,7 +67,7 @@ function TodayPage() {
           <Stat
             icon={<CheckCircle2 size={14} />}
             label="Tarefas"
-            value={`${sum.tasksDone}/${sum.tasksTotal}`}
+            value={`${allTasks.filter((t) => t.done).length}/${allTasks.length}`}
             accent="var(--pink)"
           />
           <Stat
