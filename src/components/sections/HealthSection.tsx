@@ -1,7 +1,17 @@
 import { useState } from "react";
-import { Plus, Trash2, Dumbbell, Check } from "lucide-react";
+import { Plus, Trash2, Dumbbell, Check, Flame } from "lucide-react";
 import { actions, type Exercise } from "@/lib/store";
 import { SectionCard, Progress } from "../SectionCard";
+
+const WORKOUT_OPTIONS = [
+  "Futevôlei",
+  "Beach Tennis",
+  "Musculação Superiores",
+  "Musculação Glúteo",
+  "Musculação Quadríceps",
+  "Corrida",
+  "Cardio leve",
+];
 
 export function HealthSection({
   dateKey,
@@ -10,16 +20,33 @@ export function HealthSection({
   dateKey: string;
   exercises: Exercise[];
 }) {
-  const [title, setTitle] = useState("");
-  const [time, setTime] = useState("");
+  const [title, setTitle] = useState<string>(WORKOUT_OPTIONS[0]);
+  const [kcal, setKcal] = useState<string>("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+
   const done = exercises.filter((e) => e.done).length;
   const pct = exercises.length ? (done / exercises.length) * 100 : 0;
+  const totalKcal = exercises.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
 
   function add() {
-    if (!title.trim()) return;
-    actions.addExercise(dateKey, { title: title.trim(), time });
-    setTitle("");
-    setTime("");
+    if (!title) return;
+    const time =
+      startTime && endTime ? `${startTime}-${endTime}` : startTime || endTime || "";
+    actions.addExercise(dateKey, {
+      title,
+      time,
+      endTime: endTime || undefined,
+      kcal: kcal ? Number(kcal) : undefined,
+    });
+    setKcal("");
+    setStartTime("");
+    setEndTime("");
+  }
+
+  function formatTime(e: Exercise) {
+    if (!e.time) return "";
+    return e.time;
   }
 
   return (
@@ -28,9 +55,14 @@ export function HealthSection({
       accent="teal"
       icon={<Dumbbell size={18} className="text-[color:var(--teal)]" />}
       right={
-        <span className="text-xs text-[color:var(--teal-deep)] font-medium whitespace-nowrap">
-          {Math.round(pct)}% concluído
-        </span>
+        <div className="flex items-center gap-3 text-xs whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 text-[color:var(--teal-deep)] font-medium">
+            <Flame size={13} /> {totalKcal} kcal
+          </span>
+          <span className="text-[color:var(--teal-deep)] font-medium">
+            {Math.round(pct)}% concluído
+          </span>
+        </div>
       }
     >
       <Progress value={pct} color="teal" />
@@ -58,7 +90,14 @@ export function HealthSection({
               <p className={`text-sm ${e.done ? "line-through text-muted-foreground" : ""}`}>
                 {e.title}
               </p>
-              {e.time && <p className="text-xs text-muted-foreground">{e.time}</p>}
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                {e.time && <span>{formatTime(e)}</span>}
+                {e.kcal ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Flame size={11} /> {e.kcal} kcal
+                  </span>
+                ) : null}
+              </div>
             </div>
             <button
               onClick={() => actions.removeExercise(dateKey, e.id)}
@@ -70,25 +109,47 @@ export function HealthSection({
         ))}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2">
-        <input
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <select
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-          placeholder="Ex: Corrida 30min"
+          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+        >
+          {WORKOUT_OPTIONS.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          value={kcal}
+          onChange={(e) => setKcal(e.target.value)}
+          placeholder="Calorias (kcal)"
           className="rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
-        <input
-          type="time"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-        />
+        <div className="flex items-center gap-2">
+          <input
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            className="flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
+          />
+          <span className="text-muted-foreground text-sm">–</span>
+          <input
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            className="flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
+          />
+        </div>
         <button
           onClick={add}
           className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--teal)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
         >
-          <Plus size={16} /> Adicionar
+          <Plus size={16} /> Adicionar treino
         </button>
       </div>
     </SectionCard>
