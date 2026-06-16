@@ -5,8 +5,9 @@ import { HealthSection } from "@/components/sections/HealthSection";
 import { FoodSection } from "@/components/sections/FoodSection";
 import { FinanceSection } from "@/components/sections/FinanceSection";
 import { ReadingSection } from "@/components/sections/ReadingSection";
-import { useDay, useToday, summarize } from "@/lib/store";
-import { Flame, Wallet, BookOpen, CheckCircle2 } from "lucide-react";
+import { WaterSection } from "@/components/sections/WaterSection";
+import { useDay, useToday, useSettings, summarize } from "@/lib/store";
+import { Flame, Wallet, BookOpen, CheckCircle2, Droplet } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/")({
 function TodayPage() {
   const dateKey = useToday();
   const day = useDay(dateKey);
+  const settings = useSettings();
   const sum = summarize(day);
 
   const today = new Date(dateKey + "T00:00:00");
@@ -51,7 +53,7 @@ function TodayPage() {
           </div>
         </header>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
           <Stat
             icon={<CheckCircle2 size={14} />}
             label="Tarefas"
@@ -76,6 +78,12 @@ function TodayPage() {
             value={sum.pages}
             accent="var(--teal)"
           />
+          <Stat
+            icon={<Droplet size={14} />}
+            label="Água"
+            value={`${sum.water} / ${settings.waterGoal} copos`}
+            accent="var(--teal)"
+          />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-5">
@@ -83,8 +91,11 @@ function TodayPage() {
           <TasksSection dateKey={dateKey} tasks={personal} kind="personal" />
           <HealthSection dateKey={dateKey} exercises={day.exercises} />
           <FoodSection dateKey={dateKey} food={day.food} />
-          <FinanceSection dateKey={dateKey} expenses={day.expenses} />
           <ReadingSection dateKey={dateKey} data={day} />
+          <div className="grid gap-5 content-start">
+            <FinanceSection dateKey={dateKey} expenses={day.expenses} />
+            <WaterSection dateKey={dateKey} cups={day.water ?? 0} />
+          </div>
         </div>
       </div>
     </AppLayout>
