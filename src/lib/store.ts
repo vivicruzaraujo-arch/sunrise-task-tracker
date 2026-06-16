@@ -13,7 +13,9 @@ export interface Task {
 export interface Exercise {
   id: string;
   title: string;
-  time?: string;
+  time?: string; // "HH:MM-HH:MM" or "HH:MM"
+  endTime?: string;
+  kcal?: number;
   done: boolean;
 }
 export type MealKey = "breakfast" | "lunch" | "snack" | "dinner";
