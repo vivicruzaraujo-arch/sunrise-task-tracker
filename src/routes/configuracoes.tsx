@@ -67,6 +67,15 @@ function SettingsPage() {
                 className="input"
               />
             </Field>
+            <Field label="Meta de copos de água">
+              <input
+                type="number"
+                min={1}
+                value={form.waterGoal}
+                onChange={(e) => setForm({ ...form, waterGoal: Number(e.target.value) })}
+                className="input"
+              />
+            </Field>
           </Group>
 
           <Group title="Horários fixos">
