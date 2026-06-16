@@ -282,6 +282,7 @@ export function summarize(d: DayData) {
     kcal: d.food.reduce((s, f) => s + (Number(f.kcal) || 0), 0),
     spent: d.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
     pages: d.reading.pages,
+    water: d.water ?? 0,
     exercisesDone: d.exercises.filter((e) => e.done).length,
     exercisesTotal: d.exercises.length,
   };
