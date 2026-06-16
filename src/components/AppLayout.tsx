@@ -1,9 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Home, History, Settings as SettingsIcon } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarRange,
+  Home,
+  History,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 const nav = [
   { to: "/", label: "Hoje", icon: Home },
+  { to: "/semana", label: "Semana", icon: CalendarRange },
   { to: "/calendario", label: "Calendário", icon: CalendarDays },
   { to: "/historico", label: "Histórico", icon: History },
   { to: "/configuracoes", label: "Configurações", icon: SettingsIcon },
@@ -65,7 +72,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border">
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {nav.map((item) => {
             const active =
               item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
