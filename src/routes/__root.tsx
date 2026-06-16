@@ -91,6 +91,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Rotina — Daily Planner" },
+      { name: "description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
+      { property: "og:description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
+      { name: "twitter:description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1adedb53-e0d0-404d-8659-3ee5e026db98/id-preview-038e1186--c7390106-4604-4ec6-8939-966729fdb9b9.lovable.app-1781635872725.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1adedb53-e0d0-404d-8659-3ee5e026db98/id-preview-038e1186--c7390106-4604-4ec6-8939-966729fdb9b9.lovable.app-1781635872725.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
