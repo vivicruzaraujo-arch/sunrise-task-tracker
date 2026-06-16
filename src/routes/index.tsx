@@ -1,29 +1,117 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AppLayout } from "@/components/AppLayout";
+import { TasksSection } from "@/components/sections/TasksSection";
+import { HealthSection } from "@/components/sections/HealthSection";
+import { FoodSection } from "@/components/sections/FoodSection";
+import { FinanceSection } from "@/components/sections/FinanceSection";
+import { ReadingSection } from "@/components/sections/ReadingSection";
+import { useDay, useToday, summarize } from "@/lib/store";
+import { Flame, Wallet, BookOpen, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Hoje — Rotina" },
+      {
+        name: "description",
+        content: "Seu dia em um só lugar: tarefas, exercícios, alimentação, finanças e leitura.",
+      },
     ],
   }),
-  component: Index,
+  component: TodayPage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function TodayPage() {
+  const dateKey = useToday();
+  const day = useDay(dateKey);
+  const sum = summarize(day);
+
+  const today = new Date(dateKey + "T00:00:00");
+  const formatted = today.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+
+  const work = day.tasks.filter((t) => t.kind === "work");
+  const personal = day.tasks.filter((t) => t.kind === "personal");
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <AppLayout>
+      <div className="max-w-5xl mx-auto px-5 md:px-10 py-8 md:py-12">
+        <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--pink)] font-medium">
+              Hoje
+            </p>
+            <h1 className="font-serif text-3xl md:text-5xl capitalize mt-2 leading-tight">
+              {formatted}
+            </h1>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+          <Stat
+            icon={<CheckCircle2 size={14} />}
+            label="Tarefas"
+            value={`${sum.tasksDone}/${sum.tasksTotal}`}
+            accent="var(--pink)"
+          />
+          <Stat
+            icon={<Flame size={14} />}
+            label="Calorias"
+            value={sum.kcal}
+            accent="var(--pink-soft)"
+          />
+          <Stat
+            icon={<Wallet size={14} />}
+            label="Gasto"
+            value={`R$ ${sum.spent.toFixed(0)}`}
+            accent="var(--teal-deep)"
+          />
+          <Stat
+            icon={<BookOpen size={14} />}
+            label="Páginas"
+            value={sum.pages}
+            accent="var(--teal)"
+          />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-5">
+          <TasksSection dateKey={dateKey} tasks={work} kind="work" />
+          <TasksSection dateKey={dateKey} tasks={personal} kind="personal" />
+          <HealthSection dateKey={dateKey} exercises={day.exercises} />
+          <FoodSection dateKey={dateKey} food={day.food} />
+          <FinanceSection dateKey={dateKey} expenses={day.expenses} />
+          <ReadingSection dateKey={dateKey} data={day} />
+        </div>
+      </div>
+    </AppLayout>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  accent,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+  accent: string;
+}) {
+  return (
+    <div className="card-base p-4">
+      <div
+        className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium"
+        style={{ color: accent }}
+      >
+        {icon}
+        {label}
+      </div>
+      <p className="font-serif text-2xl mt-1 leading-none">{value}</p>
     </div>
   );
 }
