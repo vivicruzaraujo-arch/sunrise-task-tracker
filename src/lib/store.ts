@@ -68,6 +68,7 @@ const EMPTY_DAY: DayData = {
   food: [],
   expenses: [],
   reading: { pages: 0 },
+  water: 0,
 };
 const emptyDay = (): DayData => ({
   tasks: [],
@@ -75,12 +76,14 @@ const emptyDay = (): DayData => ({
   food: [],
   expenses: [],
   reading: { pages: 0 },
+  water: 0,
 });
 
 const defaultSettings: Settings = {
   kcalGoal: 2000,
   pagesGoal: 20,
   spendMax: 100,
+  waterGoal: 8,
   readingTime: "21:00-22:00",
   studyTime: "19:00-20:00",
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
