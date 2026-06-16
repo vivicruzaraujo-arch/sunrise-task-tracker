@@ -58,6 +58,13 @@ interface DB {
   days: Record<string, DayData>;
 }
 
+const EMPTY_DAY: DayData = {
+  tasks: [],
+  exercises: [],
+  food: [],
+  expenses: [],
+  reading: { pages: 0 },
+};
 const emptyDay = (): DayData => ({
   tasks: [],
   exercises: [],
@@ -209,14 +216,16 @@ export const actions = {
   },
 };
 
+const EMPTY_DAYS: Record<string, DayData> = {};
+
 export function useDay(key: string): DayData {
   return useSyncExternalStore(
     subscribe,
     () => {
       ensureInit();
-      return db.days[key] ?? emptyDay();
+      return db.days[key] ?? EMPTY_DAY;
     },
-    () => emptyDay(),
+    () => EMPTY_DAY,
   );
 }
 
@@ -227,7 +236,7 @@ export function useAllDays(): Record<string, DayData> {
       ensureInit();
       return db.days;
     },
-    () => ({}),
+    () => EMPTY_DAYS,
   );
 }
 
