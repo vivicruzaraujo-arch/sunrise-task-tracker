@@ -247,7 +247,86 @@ export const actions = {
     persistSettings();
     emit();
   },
+  addRecurring(r: Omit<RecurringTask, "id">) {
+    ensureInit();
+    db.recurring.push({ ...r, id: crypto.randomUUID() });
+    persist();
+    emit();
+  },
+  removeRecurring(id: string) {
+    ensureInit();
+    db.recurring = db.recurring.filter((r) => r.id !== id);
+    persist();
+    emit();
+  },
+  toggleRecurringDone(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringDone) d.recurringDone = [];
+      const i = d.recurringDone.indexOf(recId);
+      if (i >= 0) d.recurringDone.splice(i, 1);
+      else d.recurringDone.push(recId);
+    });
+  },
+  skipRecurringForDay(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringSkipped) d.recurringSkipped = [];
+      if (!d.recurringSkipped.includes(recId)) d.recurringSkipped.push(recId);
+      if (d.recurringDone)
+        d.recurringDone = d.recurringDone.filter((id) => id !== recId);
+    });
+  },
 };
+
+const EMPTY_RECURRING: RecurringTask[] = [];
+
+export function useRecurring(): RecurringTask[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.recurring;
+    },
+    () => EMPTY_RECURRING,
+  );
+}
+
+function parseDateKey(key: string): Date {
+  return new Date(key + "T00:00:00");
+}
+
+export function recurringAppliesOn(r: RecurringTask, dateKey: string): boolean {
+  if (dateKey < r.startDate) return false;
+  if (r.endDate && dateKey > r.endDate) return false;
+  const dow = parseDateKey(dateKey).getDay(); // 0=dom .. 6=sáb
+  switch (r.frequency) {
+    case "daily":
+      return true;
+    case "weekdays":
+      return dow >= 1 && dow <= 5;
+    case "weekly":
+      return dow === parseDateKey(r.startDate).getDay();
+  }
+}
+
+export function expandRecurringForDay(
+  dateKey: string,
+  recurring: RecurringTask[],
+  day: DayData,
+): Task[] {
+  const done = day.recurringDone ?? [];
+  const skipped = day.recurringSkipped ?? [];
+  return recurring
+    .filter((r) => !skipped.includes(r.id) && recurringAppliesOn(r, dateKey))
+    .map<Task>((r) => ({
+      id: `rec:${r.id}:${dateKey}`,
+      title: r.title,
+      time: r.time,
+      priority: r.priority,
+      kind: r.kind,
+      done: done.includes(r.id),
+      recurringId: r.id,
+    }));
+}
 
 const EMPTY_DAYS: Record<string, DayData> = {};
 
