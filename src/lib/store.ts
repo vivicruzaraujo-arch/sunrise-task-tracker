@@ -129,7 +129,7 @@ function loadSettings(): Settings {
   }
 }
 
-let db: DB = { days: {} };
+let db: DB = { days: {}, recurring: [] };
 let settings: Settings = defaultSettings;
 let initialized = false;
 const listeners = new Set<() => void>();
