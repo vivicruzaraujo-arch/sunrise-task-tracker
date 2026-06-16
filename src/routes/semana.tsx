@@ -342,7 +342,7 @@ function WeekPage() {
                 <p className="font-serif text-3xl mt-1">
                   {daysMetGoal}<span className="text-base text-muted-foreground">/7</span>
                 </p>
-                <p className="text-[11px] text-muted-foreground">dias ≥ {goal} copos</p>
+                <p className="text-[11px] text-muted-foreground">dias ≥ {goal.toFixed(1)} L</p>
               </div>
             </div>
             <div className="mt-4 flex items-end gap-2 h-20">
