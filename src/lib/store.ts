@@ -58,6 +58,13 @@ interface DB {
   days: Record<string, DayData>;
 }
 
+const EMPTY_DAY: DayData = {
+  tasks: [],
+  exercises: [],
+  food: [],
+  expenses: [],
+  reading: { pages: 0 },
+};
 const emptyDay = (): DayData => ({
   tasks: [],
   exercises: [],
