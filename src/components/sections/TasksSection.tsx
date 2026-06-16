@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, Briefcase, User } from "lucide-react";
 import { actions, type Priority, type TaskKind, type Task } from "@/lib/store";
-import { SectionCard, Progress } from "./SectionCard";
+import { SectionCard, Progress } from "../SectionCard";
 
 const priorityStyles: Record<Priority, string> = {
   Alta: "bg-[color:var(--pink)] text-white",
