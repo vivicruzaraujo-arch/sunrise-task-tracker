@@ -14,7 +14,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { useAllDays, useSettings, todayKey, type DayData } from "@/lib/store";
 
 const BASAL_KCAL = 1250;
-const NEAT_KCAL = 400;
+const NEAT_KCAL = 200;
 
 export const Route = createFileRoute("/semana")({
   head: () => ({
