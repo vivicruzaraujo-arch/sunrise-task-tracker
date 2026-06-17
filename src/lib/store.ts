@@ -69,6 +69,8 @@ export interface DayData {
   water: number;
   recurringDone: string[]; // recurring task ids marked done on this day
   recurringSkipped: string[]; // recurring task ids removed for this day only
+  recurringExerciseDone: string[];
+  recurringExerciseSkipped: string[];
 }
 
 export interface Settings {
@@ -78,6 +80,7 @@ export interface Settings {
   waterGoal: number;
   readingTime: string; // "21:00-22:00"
   studyTime: string;
+  workTime: string; // "09:00-18:00"
   currentBook: { title: string; page: number; total: number };
 }
 
@@ -87,6 +90,7 @@ const SETTINGS_KEY = "routine.settings.v1";
 interface DB {
   days: Record<string, DayData>;
   recurring: RecurringTask[];
+  recurringExercises: RecurringExercise[];
 }
 
 const EMPTY_DAY: DayData = {
@@ -98,6 +102,8 @@ const EMPTY_DAY: DayData = {
   water: 0,
   recurringDone: [],
   recurringSkipped: [],
+  recurringExerciseDone: [],
+  recurringExerciseSkipped: [],
 };
 const emptyDay = (): DayData => ({
   tasks: [],
@@ -108,6 +114,8 @@ const emptyDay = (): DayData => ({
   water: 0,
   recurringDone: [],
   recurringSkipped: [],
+  recurringExerciseDone: [],
+  recurringExerciseSkipped: [],
 });
 
 const defaultSettings: Settings = {
@@ -117,18 +125,24 @@ const defaultSettings: Settings = {
   waterGoal: 2.5,
   readingTime: "21:00-22:00",
   studyTime: "19:00-20:00",
+  workTime: "09:00-18:00",
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
 };
 
 function loadDB(): DB {
-  if (typeof window === "undefined") return { days: {}, recurring: [] };
+  const fallback: DB = { days: {}, recurring: [], recurringExercises: [] };
+  if (typeof window === "undefined") return fallback;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { days: {}, recurring: [] };
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<DB>;
-    return { days: parsed.days ?? {}, recurring: parsed.recurring ?? [] };
+    return {
+      days: parsed.days ?? {},
+      recurring: parsed.recurring ?? [],
+      recurringExercises: parsed.recurringExercises ?? [],
+    };
   } catch {
-    return { days: {}, recurring: [] };
+    return fallback;
   }
 }
 function loadSettings(): Settings {
