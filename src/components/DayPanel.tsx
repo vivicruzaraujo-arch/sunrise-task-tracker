@@ -2,7 +2,7 @@ import { X, Plus, Flame, Wallet, BookOpen, Repeat } from "lucide-react";
 import { useState } from "react";
 import {
   actions,
-  getDay,
+  useDay,
   summarize,
   useRecurring,
   useRecurringExercises,
