@@ -166,8 +166,11 @@ export function TasksSection({
                   />
                 )}
               </p>
-              {t.time && (
-                <p className="text-xs text-muted-foreground">{t.time}</p>
+              {(t.time || t.duration) && (
+                <p className="text-xs text-muted-foreground">
+                  {t.time}
+                  {t.duration ? ` · ${t.duration} min` : ""}
+                </p>
               )}
             </div>
             <span
