@@ -32,6 +32,7 @@ export function TasksSection({
 }) {
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
+  const [duration, setDuration] = useState("");
   const [priority, setPriority] = useState<Priority>("Média");
   const [recurring, setRecurring] = useState(false);
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("daily");
@@ -44,10 +45,12 @@ export function TasksSection({
 
   function add() {
     if (!title.trim()) return;
+    const dur = duration ? Number(duration) : undefined;
     if (recurring) {
       actions.addRecurring({
         title: title.trim(),
         time,
+        duration: dur,
         priority,
         kind,
         frequency,
@@ -55,10 +58,17 @@ export function TasksSection({
         endDate: endMode === "on" && endDate ? endDate : undefined,
       });
     } else {
-      actions.addTask(dateKey, { title: title.trim(), time, priority, kind });
+      actions.addTask(dateKey, {
+        title: title.trim(),
+        time,
+        duration: dur,
+        priority,
+        kind,
+      });
     }
     setTitle("");
     setTime("");
+    setDuration("");
     setPriority("Média");
     setRecurring(false);
     setFrequency("daily");
