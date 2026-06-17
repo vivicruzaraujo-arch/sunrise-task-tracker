@@ -301,9 +301,41 @@ export const actions = {
         d.recurringDone = d.recurringDone.filter((id) => id !== recId);
     });
   },
+  addRecurringExercise(r: Omit<RecurringExercise, "id">) {
+    ensureInit();
+    db.recurringExercises.push({ ...r, id: crypto.randomUUID() });
+    persist();
+    emit();
+  },
+  removeRecurringExercise(id: string) {
+    ensureInit();
+    db.recurringExercises = db.recurringExercises.filter((r) => r.id !== id);
+    persist();
+    emit();
+  },
+  toggleRecurringExerciseDone(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringExerciseDone) d.recurringExerciseDone = [];
+      const i = d.recurringExerciseDone.indexOf(recId);
+      if (i >= 0) d.recurringExerciseDone.splice(i, 1);
+      else d.recurringExerciseDone.push(recId);
+    });
+  },
+  skipRecurringExerciseForDay(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringExerciseSkipped) d.recurringExerciseSkipped = [];
+      if (!d.recurringExerciseSkipped.includes(recId))
+        d.recurringExerciseSkipped.push(recId);
+      if (d.recurringExerciseDone)
+        d.recurringExerciseDone = d.recurringExerciseDone.filter(
+          (id) => id !== recId,
+        );
+    });
+  },
 };
 
 const EMPTY_RECURRING: RecurringTask[] = [];
+const EMPTY_RECURRING_EX: RecurringExercise[] = [];
 
 export function useRecurring(): RecurringTask[] {
   return useSyncExternalStore(
@@ -316,11 +348,28 @@ export function useRecurring(): RecurringTask[] {
   );
 }
 
+export function useRecurringExercises(): RecurringExercise[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.recurringExercises;
+    },
+    () => EMPTY_RECURRING_EX,
+  );
+}
+
 function parseDateKey(key: string): Date {
   return new Date(key + "T00:00:00");
 }
 
-export function recurringAppliesOn(r: RecurringTask, dateKey: string): boolean {
+interface RecurrenceLike {
+  startDate: string;
+  endDate?: string;
+  frequency: RecurrenceFrequency;
+}
+
+export function recurringAppliesOn(r: RecurrenceLike, dateKey: string): boolean {
   if (dateKey < r.startDate) return false;
   if (r.endDate && dateKey > r.endDate) return false;
   const dow = parseDateKey(dateKey).getDay(); // 0=dom .. 6=sáb
@@ -347,8 +396,28 @@ export function expandRecurringForDay(
       id: `rec:${r.id}:${dateKey}`,
       title: r.title,
       time: r.time,
+      duration: r.duration,
       priority: r.priority,
       kind: r.kind,
+      done: done.includes(r.id),
+      recurringId: r.id,
+    }));
+}
+
+export function expandRecurringExercisesForDay(
+  dateKey: string,
+  recurring: RecurringExercise[],
+  day: DayData,
+): Exercise[] {
+  const done = day.recurringExerciseDone ?? [];
+  const skipped = day.recurringExerciseSkipped ?? [];
+  return recurring
+    .filter((r) => !skipped.includes(r.id) && recurringAppliesOn(r, dateKey))
+    .map<Exercise>((r) => ({
+      id: `rec-ex:${r.id}:${dateKey}`,
+      title: r.title,
+      time: r.time,
+      kcal: r.kcal,
       done: done.includes(r.id),
       recurringId: r.id,
     }));
