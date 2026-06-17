@@ -7,6 +7,7 @@ export interface Task {
   id: string;
   title: string;
   time?: string; // HH:MM
+  duration?: number; // minutes
   priority: Priority;
   done: boolean;
   kind: TaskKind;
@@ -16,6 +17,7 @@ export interface RecurringTask {
   id: string;
   title: string;
   time?: string;
+  duration?: number;
   priority: Priority;
   kind: TaskKind;
   frequency: RecurrenceFrequency;
@@ -29,6 +31,16 @@ export interface Exercise {
   endTime?: string;
   kcal?: number;
   done: boolean;
+  recurringId?: string;
+}
+export interface RecurringExercise {
+  id: string;
+  title: string;
+  time?: string; // "HH:MM-HH:MM"
+  kcal?: number;
+  frequency: RecurrenceFrequency;
+  startDate: string;
+  endDate?: string;
 }
 export type MealKey = "breakfast" | "lunch" | "snack" | "dinner";
 export interface FoodItem {
@@ -57,6 +69,8 @@ export interface DayData {
   water: number;
   recurringDone: string[]; // recurring task ids marked done on this day
   recurringSkipped: string[]; // recurring task ids removed for this day only
+  recurringExerciseDone: string[];
+  recurringExerciseSkipped: string[];
 }
 
 export interface Settings {
@@ -66,6 +80,7 @@ export interface Settings {
   waterGoal: number;
   readingTime: string; // "21:00-22:00"
   studyTime: string;
+  workTime: string; // "09:00-18:00"
   currentBook: { title: string; page: number; total: number };
 }
 
@@ -75,6 +90,7 @@ const SETTINGS_KEY = "routine.settings.v1";
 interface DB {
   days: Record<string, DayData>;
   recurring: RecurringTask[];
+  recurringExercises: RecurringExercise[];
 }
 
 const EMPTY_DAY: DayData = {
@@ -86,6 +102,8 @@ const EMPTY_DAY: DayData = {
   water: 0,
   recurringDone: [],
   recurringSkipped: [],
+  recurringExerciseDone: [],
+  recurringExerciseSkipped: [],
 };
 const emptyDay = (): DayData => ({
   tasks: [],
@@ -96,6 +114,8 @@ const emptyDay = (): DayData => ({
   water: 0,
   recurringDone: [],
   recurringSkipped: [],
+  recurringExerciseDone: [],
+  recurringExerciseSkipped: [],
 });
 
 const defaultSettings: Settings = {
@@ -105,18 +125,24 @@ const defaultSettings: Settings = {
   waterGoal: 2.5,
   readingTime: "21:00-22:00",
   studyTime: "19:00-20:00",
+  workTime: "09:00-18:00",
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
 };
 
 function loadDB(): DB {
-  if (typeof window === "undefined") return { days: {}, recurring: [] };
+  const fallback: DB = { days: {}, recurring: [], recurringExercises: [] };
+  if (typeof window === "undefined") return fallback;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { days: {}, recurring: [] };
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<DB>;
-    return { days: parsed.days ?? {}, recurring: parsed.recurring ?? [] };
+    return {
+      days: parsed.days ?? {},
+      recurring: parsed.recurring ?? [],
+      recurringExercises: parsed.recurringExercises ?? [],
+    };
   } catch {
-    return { days: {}, recurring: [] };
+    return fallback;
   }
 }
 function loadSettings(): Settings {
@@ -129,7 +155,7 @@ function loadSettings(): Settings {
   }
 }
 
-let db: DB = { days: {}, recurring: [] };
+let db: DB = { days: {}, recurring: [], recurringExercises: [] };
 let settings: Settings = defaultSettings;
 let initialized = false;
 const listeners = new Set<() => void>();
@@ -275,9 +301,41 @@ export const actions = {
         d.recurringDone = d.recurringDone.filter((id) => id !== recId);
     });
   },
+  addRecurringExercise(r: Omit<RecurringExercise, "id">) {
+    ensureInit();
+    db.recurringExercises.push({ ...r, id: crypto.randomUUID() });
+    persist();
+    emit();
+  },
+  removeRecurringExercise(id: string) {
+    ensureInit();
+    db.recurringExercises = db.recurringExercises.filter((r) => r.id !== id);
+    persist();
+    emit();
+  },
+  toggleRecurringExerciseDone(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringExerciseDone) d.recurringExerciseDone = [];
+      const i = d.recurringExerciseDone.indexOf(recId);
+      if (i >= 0) d.recurringExerciseDone.splice(i, 1);
+      else d.recurringExerciseDone.push(recId);
+    });
+  },
+  skipRecurringExerciseForDay(key: string, recId: string) {
+    mutateDay(key, (d) => {
+      if (!d.recurringExerciseSkipped) d.recurringExerciseSkipped = [];
+      if (!d.recurringExerciseSkipped.includes(recId))
+        d.recurringExerciseSkipped.push(recId);
+      if (d.recurringExerciseDone)
+        d.recurringExerciseDone = d.recurringExerciseDone.filter(
+          (id) => id !== recId,
+        );
+    });
+  },
 };
 
 const EMPTY_RECURRING: RecurringTask[] = [];
+const EMPTY_RECURRING_EX: RecurringExercise[] = [];
 
 export function useRecurring(): RecurringTask[] {
   return useSyncExternalStore(
@@ -290,11 +348,28 @@ export function useRecurring(): RecurringTask[] {
   );
 }
 
+export function useRecurringExercises(): RecurringExercise[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      ensureInit();
+      return db.recurringExercises;
+    },
+    () => EMPTY_RECURRING_EX,
+  );
+}
+
 function parseDateKey(key: string): Date {
   return new Date(key + "T00:00:00");
 }
 
-export function recurringAppliesOn(r: RecurringTask, dateKey: string): boolean {
+interface RecurrenceLike {
+  startDate: string;
+  endDate?: string;
+  frequency: RecurrenceFrequency;
+}
+
+export function recurringAppliesOn(r: RecurrenceLike, dateKey: string): boolean {
   if (dateKey < r.startDate) return false;
   if (r.endDate && dateKey > r.endDate) return false;
   const dow = parseDateKey(dateKey).getDay(); // 0=dom .. 6=sáb
@@ -321,8 +396,28 @@ export function expandRecurringForDay(
       id: `rec:${r.id}:${dateKey}`,
       title: r.title,
       time: r.time,
+      duration: r.duration,
       priority: r.priority,
       kind: r.kind,
+      done: done.includes(r.id),
+      recurringId: r.id,
+    }));
+}
+
+export function expandRecurringExercisesForDay(
+  dateKey: string,
+  recurring: RecurringExercise[],
+  day: DayData,
+): Exercise[] {
+  const done = day.recurringExerciseDone ?? [];
+  const skipped = day.recurringExerciseSkipped ?? [];
+  return recurring
+    .filter((r) => !skipped.includes(r.id) && recurringAppliesOn(r, dateKey))
+    .map<Exercise>((r) => ({
+      id: `rec-ex:${r.id}:${dateKey}`,
+      title: r.title,
+      time: r.time,
+      kcal: r.kcal,
       done: done.includes(r.id),
       recurringId: r.id,
     }));

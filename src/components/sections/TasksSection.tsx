@@ -32,6 +32,7 @@ export function TasksSection({
 }) {
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
+  const [duration, setDuration] = useState("");
   const [priority, setPriority] = useState<Priority>("Média");
   const [recurring, setRecurring] = useState(false);
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("daily");
@@ -44,10 +45,12 @@ export function TasksSection({
 
   function add() {
     if (!title.trim()) return;
+    const dur = duration ? Number(duration) : undefined;
     if (recurring) {
       actions.addRecurring({
         title: title.trim(),
         time,
+        duration: dur,
         priority,
         kind,
         frequency,
@@ -55,10 +58,17 @@ export function TasksSection({
         endDate: endMode === "on" && endDate ? endDate : undefined,
       });
     } else {
-      actions.addTask(dateKey, { title: title.trim(), time, priority, kind });
+      actions.addTask(dateKey, {
+        title: title.trim(),
+        time,
+        duration: dur,
+        priority,
+        kind,
+      });
     }
     setTitle("");
     setTime("");
+    setDuration("");
     setPriority("Média");
     setRecurring(false);
     setFrequency("daily");
@@ -156,8 +166,11 @@ export function TasksSection({
                   />
                 )}
               </p>
-              {t.time && (
-                <p className="text-xs text-muted-foreground">{t.time}</p>
+              {(t.time || t.duration) && (
+                <p className="text-xs text-muted-foreground">
+                  {t.time}
+                  {t.duration ? ` · ${t.duration} min` : ""}
+                </p>
               )}
             </div>
             <span
@@ -177,7 +190,7 @@ export function TasksSection({
       </ul>
 
       <div className="mt-4 space-y-2">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto_auto] gap-2">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -190,6 +203,15 @@ export function TasksSection({
             value={time}
             onChange={(e) => setTime(e.target.value)}
             className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+          />
+          <input
+            type="number"
+            min={0}
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+            placeholder="min"
+            title="Duração (minutos)"
+            className="w-20 rounded-md border border-input bg-background px-2 py-2 text-sm"
           />
           <select
             value={priority}

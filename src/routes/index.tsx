@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { TasksSection } from "@/components/sections/TasksSection";
 import { HealthSection } from "@/components/sections/HealthSection";
@@ -8,13 +9,23 @@ import { ReadingSection } from "@/components/sections/ReadingSection";
 import { WaterSection } from "@/components/sections/WaterSection";
 import {
   useDay,
-  useToday,
   useSettings,
   useRecurring,
+  useRecurringExercises,
   expandRecurringForDay,
+  expandRecurringExercisesForDay,
   summarize,
+  todayKey,
 } from "@/lib/store";
-import { Flame, Wallet, BookOpen, CheckCircle2, Droplet } from "lucide-react";
+import {
+  Flame,
+  Wallet,
+  BookOpen,
+  CheckCircle2,
+  Droplet,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -22,20 +33,42 @@ export const Route = createFileRoute("/")({
       { title: "Hoje — Rotina" },
       {
         name: "description",
-        content: "Seu dia em um só lugar: tarefas, exercícios, alimentação, finanças e leitura.",
+        content:
+          "Seu dia em um só lugar: tarefas, exercícios, alimentação, finanças e leitura.",
       },
     ],
   }),
   component: TodayPage,
 });
 
+function shiftKey(key: string, delta: number): string {
+  const d = new Date(key + "T00:00:00");
+  d.setDate(d.getDate() + delta);
+  return todayKey(d);
+}
+
 function TodayPage() {
-  const dateKey = useToday();
+  const [dateKey, setDateKey] = useState(() => todayKey());
   const day = useDay(dateKey);
   const settings = useSettings();
-  const sum = summarize(day);
+  const recurring = useRecurring();
+  const recurringEx = useRecurringExercises();
+
+  const recurringTasks = expandRecurringForDay(dateKey, recurring, day);
+  const recurringExercises = expandRecurringExercisesForDay(
+    dateKey,
+    recurringEx,
+    day,
+  );
+  const allExercises = [...day.exercises, ...recurringExercises];
+  const allTasks = [...day.tasks, ...recurringTasks];
+  const work = allTasks.filter((t) => t.kind === "work");
+  const personal = allTasks.filter((t) => t.kind === "personal");
+
+  const sum = summarize({ ...day, exercises: allExercises });
 
   const today = new Date(dateKey + "T00:00:00");
+  const isToday = dateKey === todayKey();
   const formatted = today.toLocaleDateString("pt-BR", {
     weekday: "long",
     day: "2-digit",
@@ -43,23 +76,41 @@ function TodayPage() {
     year: "numeric",
   });
 
-  const recurring = useRecurring();
-  const recurringTasks = expandRecurringForDay(dateKey, recurring, day);
-  const allTasks = [...day.tasks, ...recurringTasks];
-  const work = allTasks.filter((t) => t.kind === "work");
-  const personal = allTasks.filter((t) => t.kind === "personal");
-
   return (
     <AppLayout>
       <div className="max-w-5xl mx-auto px-5 md:px-10 py-8 md:py-12">
         <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--pink)] font-medium">
-              Hoje
+              {isToday ? "Hoje" : "Visão do dia"}
             </p>
             <h1 className="font-serif text-3xl md:text-5xl capitalize mt-2 leading-tight">
               {formatted}
             </h1>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setDateKey((k) => shiftKey(k, -1))}
+              className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted"
+              aria-label="Dia anterior"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            {!isToday && (
+              <button
+                onClick={() => setDateKey(todayKey())}
+                className="text-xs px-3 py-1.5 rounded-full bg-[color:var(--pink-bg)] text-[color:var(--teal-deep)] hover:opacity-80"
+              >
+                Hoje
+              </button>
+            )}
+            <button
+              onClick={() => setDateKey((k) => shiftKey(k, 1))}
+              className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted"
+              aria-label="Próximo dia"
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
         </header>
 
@@ -99,7 +150,7 @@ function TodayPage() {
         <div className="grid lg:grid-cols-2 gap-5">
           <TasksSection dateKey={dateKey} tasks={work} kind="work" />
           <TasksSection dateKey={dateKey} tasks={personal} kind="personal" />
-          <HealthSection dateKey={dateKey} exercises={day.exercises} />
+          <HealthSection dateKey={dateKey} exercises={allExercises} />
           <FoodSection dateKey={dateKey} food={day.food} />
           <ReadingSection dateKey={dateKey} data={day} />
           <div className="grid gap-5 content-start">
