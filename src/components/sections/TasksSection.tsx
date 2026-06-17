@@ -190,7 +190,7 @@ export function TasksSection({
       </ul>
 
       <div className="mt-4 space-y-2">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto_auto] gap-2">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -203,6 +203,15 @@ export function TasksSection({
             value={time}
             onChange={(e) => setTime(e.target.value)}
             className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+          />
+          <input
+            type="number"
+            min={0}
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+            placeholder="min"
+            title="Duração (minutos)"
+            className="w-20 rounded-md border border-input bg-background px-2 py-2 text-sm"
           />
           <select
             value={priority}
