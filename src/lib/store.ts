@@ -7,6 +7,7 @@ export interface Task {
   id: string;
   title: string;
   time?: string; // HH:MM
+  duration?: number; // minutes
   priority: Priority;
   done: boolean;
   kind: TaskKind;
@@ -16,6 +17,7 @@ export interface RecurringTask {
   id: string;
   title: string;
   time?: string;
+  duration?: number;
   priority: Priority;
   kind: TaskKind;
   frequency: RecurrenceFrequency;
@@ -29,6 +31,16 @@ export interface Exercise {
   endTime?: string;
   kcal?: number;
   done: boolean;
+  recurringId?: string;
+}
+export interface RecurringExercise {
+  id: string;
+  title: string;
+  time?: string; // "HH:MM-HH:MM"
+  kcal?: number;
+  frequency: RecurrenceFrequency;
+  startDate: string;
+  endDate?: string;
 }
 export type MealKey = "breakfast" | "lunch" | "snack" | "dinner";
 export interface FoodItem {
