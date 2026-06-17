@@ -44,7 +44,7 @@ export function DayPanel({
   dateKey: string;
   onClose: () => void;
 }) {
-  const dayBase = getDay(dateKey);
+  const dayBase = useDay(dateKey);
   const settings = useSettings();
   const recurring = useRecurring();
   const recurringEx = useRecurringExercises();
