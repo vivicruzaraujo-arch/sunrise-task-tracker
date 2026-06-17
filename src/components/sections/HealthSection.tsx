@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Dumbbell, Check, Flame } from "lucide-react";
+import { Plus, Trash2, Dumbbell, Check, Flame, Repeat } from "lucide-react";
 import { actions, type Exercise } from "@/lib/store";
 import { SectionCard, Progress } from "../SectionCard";
 
@@ -24,6 +24,7 @@ export function HealthSection({
   const [kcal, setKcal] = useState<string>("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [fixed, setFixed] = useState(false);
 
   const done = exercises.filter((e) => e.done).length;
   const pct = exercises.length ? (done / exercises.length) * 100 : 0;
@@ -33,20 +34,48 @@ export function HealthSection({
     if (!title) return;
     const time =
       startTime && endTime ? `${startTime}-${endTime}` : startTime || endTime || "";
-    actions.addExercise(dateKey, {
-      title,
-      time,
-      endTime: endTime || undefined,
-      kcal: kcal ? Number(kcal) : undefined,
-    });
+    if (fixed) {
+      actions.addRecurringExercise({
+        title,
+        time,
+        kcal: kcal ? Number(kcal) : undefined,
+        frequency: "daily",
+        startDate: dateKey,
+      });
+    } else {
+      actions.addExercise(dateKey, {
+        title,
+        time,
+        endTime: endTime || undefined,
+        kcal: kcal ? Number(kcal) : undefined,
+      });
+    }
     setKcal("");
     setStartTime("");
     setEndTime("");
+    setFixed(false);
   }
 
-  function formatTime(e: Exercise) {
-    if (!e.time) return "";
-    return e.time;
+  function toggle(e: Exercise) {
+    if (e.recurringId) actions.toggleRecurringExerciseDone(dateKey, e.recurringId);
+    else actions.toggleExercise(dateKey, e.id);
+  }
+
+  function remove(e: Exercise) {
+    if (e.recurringId) {
+      const ok = window.confirm(
+        `"${e.title}" é fixo.\n\nOK = remover só hoje · Cancelar = abre opção de excluir o horário fixo.`,
+      );
+      if (ok) {
+        actions.skipRecurringExerciseForDay(dateKey, e.recurringId);
+      } else if (
+        window.confirm(`Excluir o horário fixo de "${e.title}" em todos os dias?`)
+      ) {
+        actions.removeRecurringExercise(e.recurringId);
+      }
+    } else {
+      actions.removeExercise(dateKey, e.id);
+    }
   }
 
   return (
@@ -76,7 +105,7 @@ export function HealthSection({
         {exercises.map((e) => (
           <li key={e.id} className="flex items-center gap-3 py-2.5 group">
             <button
-              onClick={() => actions.toggleExercise(dateKey, e.id)}
+              onClick={() => toggle(e)}
               className={`shrink-0 h-7 w-7 rounded-full grid place-items-center border-2 transition ${
                 e.done
                   ? "bg-[color:var(--teal)] border-[color:var(--teal)] text-white"
@@ -87,11 +116,14 @@ export function HealthSection({
               <Check size={14} className={e.done ? "animate-check" : ""} />
             </button>
             <div className="flex-1 min-w-0">
-              <p className={`text-sm ${e.done ? "line-through text-muted-foreground" : ""}`}>
+              <p className={`text-sm flex items-center gap-1.5 ${e.done ? "line-through text-muted-foreground" : ""}`}>
                 {e.title}
+                {e.recurringId && (
+                  <Repeat size={12} className="text-[color:var(--teal)] shrink-0" />
+                )}
               </p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                {e.time && <span>{formatTime(e)}</span>}
+                {e.time && <span>{e.time}</span>}
                 {e.kcal ? (
                   <span className="inline-flex items-center gap-1">
                     <Flame size={11} /> {e.kcal} kcal
@@ -100,7 +132,7 @@ export function HealthSection({
               </div>
             </div>
             <button
-              onClick={() => actions.removeExercise(dateKey, e.id)}
+              onClick={() => remove(e)}
               className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
             >
               <Trash2 size={15} />
@@ -151,6 +183,15 @@ export function HealthSection({
         >
           <Plus size={16} /> Adicionar treino
         </button>
+        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={fixed}
+            onChange={(e) => setFixed(e.target.checked)}
+            className="accent-[color:var(--teal)]"
+          />
+          <Repeat size={12} /> Fixar este horário (repetir todos os dias)
+        </label>
       </div>
     </SectionCard>
   );
