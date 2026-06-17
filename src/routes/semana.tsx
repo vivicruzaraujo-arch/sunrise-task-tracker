@@ -75,6 +75,10 @@ function WeekPage() {
         expenses: [],
         reading: { pages: 0 },
         water: 0,
+        recurringDone: [],
+        recurringSkipped: [],
+        recurringExerciseDone: [],
+        recurringExerciseSkipped: [],
       };
       return { key, date, label: WEEKDAYS_SHORT[i], data };
     });
