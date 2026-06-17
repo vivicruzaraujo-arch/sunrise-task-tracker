@@ -80,6 +80,14 @@ function SettingsPage() {
           </Group>
 
           <Group title="Horários fixos">
+            <Field label="Horário de trabalho">
+              <input
+                value={form.workTime}
+                onChange={(e) => setForm({ ...form, workTime: e.target.value })}
+                placeholder="09:00-18:00"
+                className="input"
+              />
+            </Field>
             <Field label="Horário de leitura">
               <input
                 value={form.readingTime}
