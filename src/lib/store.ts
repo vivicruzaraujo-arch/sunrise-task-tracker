@@ -229,6 +229,36 @@ export const actions = {
       d.tasks = d.tasks.filter((x) => x.id !== id);
     });
   },
+  updateTask(key: string, id: string, patch: Partial<Omit<Task, "id">>) {
+    mutateDay(key, (d) => {
+      const t = d.tasks.find((x) => x.id === id);
+      if (t) Object.assign(t, patch);
+    });
+  },
+  updateRecurring(id: string, patch: Partial<Omit<RecurringTask, "id">>) {
+    ensureInit();
+    const r = db.recurring.find((x) => x.id === id);
+    if (r) {
+      Object.assign(r, patch);
+      persist();
+      emit();
+    }
+  },
+  updateExercise(key: string, id: string, patch: Partial<Omit<Exercise, "id">>) {
+    mutateDay(key, (d) => {
+      const e = d.exercises.find((x) => x.id === id);
+      if (e) Object.assign(e, patch);
+    });
+  },
+  updateRecurringExercise(id: string, patch: Partial<Omit<RecurringExercise, "id">>) {
+    ensureInit();
+    const r = db.recurringExercises.find((x) => x.id === id);
+    if (r) {
+      Object.assign(r, patch);
+      persist();
+      emit();
+    }
+  },
   addExercise(key: string, e: Omit<Exercise, "id" | "done">) {
     mutateDay(key, (d) => {
       d.exercises.push({ ...e, id: crypto.randomUUID(), done: false });
