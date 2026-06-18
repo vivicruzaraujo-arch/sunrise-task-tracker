@@ -80,7 +80,7 @@ function SettingsPage() {
           </Group>
 
           <Group title="Horários fixos">
-            <Field label="Horário de trabalho">
+            <Field label="Horário de trabalho (padrão)">
               <input
                 value={form.workTime}
                 onChange={(e) => setForm({ ...form, workTime: e.target.value })}
@@ -88,6 +88,38 @@ function SettingsPage() {
                 className="input"
               />
             </Field>
+            <div>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                Horário por dia da semana (deixe vazio para usar o padrão)
+              </span>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(["1","2","3","4","5","6","0"] as const).map((d) => {
+                  const labels: Record<string,string> = {
+                    "0":"Domingo","1":"Segunda","2":"Terça","3":"Quarta",
+                    "4":"Quinta","5":"Sexta","6":"Sábado",
+                  };
+                  return (
+                    <label key={d} className="flex items-center gap-2 text-sm">
+                      <span className="w-20 text-xs text-muted-foreground">{labels[d]}</span>
+                      <input
+                        value={form.workTimes?.[d] ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            workTimes: {
+                              ...form.workTimes,
+                              [d]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder={form.workTime || "09:00-18:00"}
+                        className="input flex-1"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
             <Field label="Horário de leitura">
               <input
                 value={form.readingTime}
