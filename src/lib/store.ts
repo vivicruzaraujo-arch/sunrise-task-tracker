@@ -73,6 +73,7 @@ export interface DayData {
   recurringExerciseSkipped: string[];
 }
 
+export type WeekdayKey = "0" | "1" | "2" | "3" | "4" | "5" | "6";
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
@@ -80,8 +81,14 @@ export interface Settings {
   waterGoal: number;
   readingTime: string; // "21:00-22:00"
   studyTime: string;
-  workTime: string; // "09:00-18:00"
+  workTime: string; // default "09:00-18:00" — fallback
+  workTimes: Partial<Record<WeekdayKey, string>>; // per weekday override
   currentBook: { title: string; page: number; total: number };
+}
+
+export function workTimeFor(settings: Settings, dateKey: string): string {
+  const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
+  return settings.workTimes?.[dow] ?? settings.workTime ?? "";
 }
 
 const STORAGE_KEY = "routine.v1";
