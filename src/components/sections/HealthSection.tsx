@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Plus, Trash2, Dumbbell, Check, Flame, Repeat } from "lucide-react";
-import { actions, type Exercise } from "@/lib/store";
+import {
+  actions,
+  type Exercise,
+  type RecurrenceFrequency,
+} from "@/lib/store";
 import { SectionCard, Progress } from "../SectionCard";
 
 const WORKOUT_OPTIONS = [
@@ -12,6 +16,12 @@ const WORKOUT_OPTIONS = [
   "Corrida",
   "Cardio leve",
 ];
+
+const FREQ_LABEL: Record<RecurrenceFrequency, string> = {
+  daily: "Todos os dias",
+  weekdays: "Dias úteis (seg–sex)",
+  weekly: "Semanal (mesmo dia)",
+};
 
 export function HealthSection({
   dateKey,
@@ -25,6 +35,9 @@ export function HealthSection({
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [fixed, setFixed] = useState(false);
+  const [frequency, setFrequency] = useState<RecurrenceFrequency>("daily");
+  const [endMode, setEndMode] = useState<"never" | "on">("never");
+  const [endDate, setEndDate] = useState("");
 
   const done = exercises.filter((e) => e.done).length;
   const pct = exercises.length ? (done / exercises.length) * 100 : 0;
@@ -39,8 +52,9 @@ export function HealthSection({
         title,
         time,
         kcal: kcal ? Number(kcal) : undefined,
-        frequency: "daily",
+        frequency,
         startDate: dateKey,
+        endDate: endMode === "on" && endDate ? endDate : undefined,
       });
     } else {
       actions.addExercise(dateKey, {
@@ -54,6 +68,9 @@ export function HealthSection({
     setStartTime("");
     setEndTime("");
     setFixed(false);
+    setFrequency("daily");
+    setEndMode("never");
+    setEndDate("");
   }
 
   function toggle(e: Exercise) {
@@ -89,7 +106,7 @@ export function HealthSection({
             <Flame size={13} /> {totalKcal} kcal
           </span>
           <span className="text-[color:var(--teal-deep)] font-medium">
-            {Math.round(pct)}% concluído
+            {Math.round(pct)}%
           </span>
         </div>
       }
@@ -116,10 +133,17 @@ export function HealthSection({
               <Check size={14} className={e.done ? "animate-check" : ""} />
             </button>
             <div className="flex-1 min-w-0">
-              <p className={`text-sm flex items-center gap-1.5 ${e.done ? "line-through text-muted-foreground" : ""}`}>
-                {e.title}
+              <p
+                className={`text-sm flex items-center gap-1.5 ${
+                  e.done ? "line-through text-muted-foreground" : ""
+                }`}
+              >
+                <span className="truncate">{e.title}</span>
                 {e.recurringId && (
-                  <Repeat size={12} className="text-[color:var(--teal)] shrink-0" />
+                  <Repeat
+                    size={12}
+                    className="text-[color:var(--teal)] shrink-0"
+                  />
                 )}
               </p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -133,7 +157,8 @@ export function HealthSection({
             </div>
             <button
               onClick={() => remove(e)}
-              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition shrink-0"
+              aria-label="Excluir"
             >
               <Trash2 size={15} />
             </button>
@@ -141,11 +166,11 @@ export function HealthSection({
         ))}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="mt-4 space-y-2">
         <select
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
         >
           {WORKOUT_OPTIONS.map((o) => (
             <option key={o} value={o}>
@@ -153,45 +178,93 @@ export function HealthSection({
             </option>
           ))}
         </select>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          value={kcal}
-          onChange={(e) => setKcal(e.target.value)}
-          placeholder="Calorias (kcal)"
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={kcal}
+            onChange={(e) => setKcal(e.target.value)}
+            placeholder="kcal"
+            className="flex-1 min-w-[5rem] rounded-md border border-input bg-background px-2 py-2 text-sm"
+          />
           <input
             type="time"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
-            className="flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
+            className="rounded-md border border-input bg-background px-2 py-2 text-sm"
           />
-          <span className="text-muted-foreground text-sm">–</span>
+          <span className="text-muted-foreground text-sm self-center">–</span>
           <input
             type="time"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
-            className="flex-1 rounded-md border border-input bg-background px-2 py-2 text-sm"
+            className="rounded-md border border-input bg-background px-2 py-2 text-sm"
           />
         </div>
         <button
           onClick={add}
-          className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--teal)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
+          className="w-full inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--teal)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
         >
           <Plus size={16} /> Adicionar treino
         </button>
-        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none sm:col-span-2">
+
+        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
           <input
             type="checkbox"
             checked={fixed}
             onChange={(e) => setFixed(e.target.checked)}
             className="accent-[color:var(--teal)]"
           />
-          <Repeat size={12} /> Fixar este horário (repetir todos os dias)
+          <Repeat size={12} /> Fixar este horário
         </label>
+
+        {fixed && (
+          <div className="rounded-md bg-[color:var(--teal-soft)]/60 p-3 grid sm:grid-cols-2 gap-2 text-xs">
+            <label className="flex flex-col gap-1">
+              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+                Frequência
+              </span>
+              <select
+                value={frequency}
+                onChange={(e) =>
+                  setFrequency(e.target.value as RecurrenceFrequency)
+                }
+                className="rounded-md border border-input bg-background px-2 py-1.5"
+              >
+                {(Object.keys(FREQ_LABEL) as RecurrenceFrequency[]).map((f) => (
+                  <option key={f} value={f}>
+                    {FREQ_LABEL[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+                Termina em
+              </span>
+              <div className="flex items-center gap-2">
+                <select
+                  value={endMode}
+                  onChange={(e) => setEndMode(e.target.value as "never" | "on")}
+                  className="rounded-md border border-input bg-background px-2 py-1.5"
+                >
+                  <option value="never">Nunca</option>
+                  <option value="on">Data...</option>
+                </select>
+                {endMode === "on" && (
+                  <input
+                    type="date"
+                    value={endDate}
+                    min={dateKey}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="flex-1 rounded-md border border-input bg-background px-2 py-1.5"
+                  />
+                )}
+              </div>
+            </label>
+          </div>
+        )}
       </div>
     </SectionCard>
   );

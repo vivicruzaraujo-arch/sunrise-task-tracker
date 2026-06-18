@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Briefcase, User, Repeat } from "lucide-react";
+import { Plus, Trash2, Briefcase, User, Repeat, Pencil, Check, X } from "lucide-react";
 import {
   actions,
   type Priority,
@@ -38,6 +38,13 @@ export function TasksSection({
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("daily");
   const [endMode, setEndMode] = useState<"never" | "on">("never");
   const [endDate, setEndDate] = useState("");
+
+  // edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [eTitle, setETitle] = useState("");
+  const [eTime, setETime] = useState("");
+  const [eDuration, setEDuration] = useState("");
+  const [ePriority, setEPriority] = useState<Priority>("Média");
 
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? (done / tasks.length) * 100 : 0;
@@ -81,6 +88,31 @@ export function TasksSection({
     else actions.toggleTask(dateKey, t.id);
   }
 
+  function startEdit(t: Task) {
+    setEditingId(t.id);
+    setETitle(t.title);
+    setETime(t.time ?? "");
+    setEDuration(t.duration ? String(t.duration) : "");
+    setEPriority(t.priority);
+  }
+  function cancelEdit() {
+    setEditingId(null);
+  }
+  function saveEdit(t: Task) {
+    const patch = {
+      title: eTitle.trim() || t.title,
+      time: eTime,
+      duration: eDuration ? Number(eDuration) : undefined,
+      priority: ePriority,
+    };
+    if (t.recurringId) {
+      actions.updateRecurring(t.recurringId, patch);
+    } else {
+      actions.updateTask(dateKey, t.id, patch);
+    }
+    setEditingId(null);
+  }
+
   function remove(t: Task) {
     if (t.recurringId) {
       const ok = window.confirm(
@@ -115,7 +147,7 @@ export function TasksSection({
       }
       right={
         <span className="text-xs text-muted-foreground whitespace-nowrap">
-          {done} de {tasks.length} concluídas
+          {done}/{tasks.length}
         </span>
       }
     >
@@ -128,76 +160,134 @@ export function TasksSection({
           </li>
         )}
         {tasks.map((t) => (
-          <li key={t.id} className="flex items-center gap-3 py-2.5 group">
-            <button
-              onClick={() => toggle(t)}
-              aria-label="Marcar"
-              className={`shrink-0 h-5 w-5 rounded-md border-2 grid place-items-center transition-all ${
-                t.done
-                  ? "bg-[color:var(--pink)] border-[color:var(--pink)]"
-                  : "border-border hover:border-[color:var(--pink)]"
-              }`}
-            >
-              {t.done && (
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-3.5 w-3.5 text-white animate-check"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </button>
-            <div className="flex-1 min-w-0">
-              <p
-                className={`text-sm flex items-center gap-1.5 ${
-                  t.done ? "line-through text-muted-foreground" : ""
-                }`}
-              >
-                {t.title}
-                {t.recurringId && (
-                  <Repeat
-                    size={12}
-                    className="text-[color:var(--teal)] shrink-0"
+          <li key={t.id} className="py-2.5 group">
+            {editingId === t.id ? (
+              <div className="space-y-2">
+                <input
+                  value={eTitle}
+                  onChange={(e) => setETitle(e.target.value)}
+                  className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="time"
+                    value={eTime}
+                    onChange={(e) => setETime(e.target.value)}
+                    className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
                   />
-                )}
-              </p>
-              {(t.time || t.duration) && (
-                <p className="text-xs text-muted-foreground">
-                  {t.time}
-                  {t.duration ? ` · ${t.duration} min` : ""}
-                </p>
-              )}
-            </div>
-            <span
-              className={`shrink-0 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full font-medium ${priorityStyles[t.priority]}`}
-            >
-              {t.priority}
-            </span>
-            <button
-              onClick={() => remove(t)}
-              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
-              aria-label="Excluir"
-            >
-              <Trash2 size={15} />
-            </button>
+                  <input
+                    type="number"
+                    min={0}
+                    value={eDuration}
+                    onChange={(e) => setEDuration(e.target.value)}
+                    placeholder="min"
+                    className="w-20 rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                  />
+                  <select
+                    value={ePriority}
+                    onChange={(e) => setEPriority(e.target.value as Priority)}
+                    className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                  >
+                    <option>Alta</option>
+                    <option>Média</option>
+                    <option>Baixa</option>
+                  </select>
+                  <button
+                    onClick={() => saveEdit(t)}
+                    className="ml-auto inline-flex items-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-1.5 text-xs"
+                  >
+                    <Check size={13} /> Salvar
+                  </button>
+                  <button
+                    onClick={cancelEdit}
+                    className="inline-flex items-center gap-1 rounded-md border border-input px-3 py-1.5 text-xs"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => toggle(t)}
+                  aria-label="Marcar"
+                  className={`shrink-0 h-5 w-5 rounded-md border-2 grid place-items-center transition-all ${
+                    t.done
+                      ? "bg-[color:var(--pink)] border-[color:var(--pink)]"
+                      : "border-border hover:border-[color:var(--pink)]"
+                  }`}
+                >
+                  {t.done && (
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-3.5 w-3.5 text-white animate-check"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </button>
+                <div className="flex-1 min-w-0">
+                  <p
+                    className={`text-sm flex items-center gap-1.5 ${
+                      t.done ? "line-through text-muted-foreground" : ""
+                    }`}
+                  >
+                    <span className="truncate">{t.title}</span>
+                    {t.recurringId && (
+                      <Repeat
+                        size={12}
+                        className="text-[color:var(--teal)] shrink-0"
+                      />
+                    )}
+                  </p>
+                  {(t.time || t.duration) && (
+                    <p className="text-xs text-muted-foreground">
+                      {t.time}
+                      {t.duration ? ` · ${t.duration} min` : ""}
+                    </p>
+                  )}
+                </div>
+                <span
+                  className={`shrink-0 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full font-medium ${priorityStyles[t.priority]}`}
+                >
+                  {t.priority}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => startEdit(t)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-[color:var(--pink)] transition"
+                    aria-label="Editar"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => remove(t)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+                    aria-label="Excluir"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
 
       <div className="mt-4 space-y-2">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto_auto] gap-2">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && add()}
-            placeholder="Nova tarefa..."
-            className="rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--pink)]/40"
-          />
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder="Nova tarefa..."
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--pink)]/40"
+        />
+        <div className="flex flex-wrap gap-2">
           <input
             type="time"
             value={time}
@@ -224,7 +314,7 @@ export function TasksSection({
           </select>
           <button
             onClick={add}
-            className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
+            className="ml-auto inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
           >
             <Plus size={16} /> Adicionar
           </button>

@@ -9,32 +9,53 @@ import {
   useSettings,
   expandRecurringForDay,
   expandRecurringExercisesForDay,
+  workTimeFor,
   type Task,
   type Exercise,
   type TaskKind,
 } from "@/lib/store";
 
-const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6 to 23
+const START_H = 6;
+const END_H = 24; // exclusive
+const HOUR_H = 56; // px per hour
+const TOTAL_H = (END_H - START_H) * HOUR_H;
 
 type AddKind = TaskKind | "exercise";
 
-function colorFor(t: Task) {
-  if (t.kind === "work") return "var(--pink)";
+function colorFor(kind: TaskKind | "exercise") {
+  if (kind === "work") return "var(--pink)";
+  if (kind === "exercise") return "var(--teal)";
   return "var(--pink-soft)";
 }
 
-function parseRange(time: string): { startH: number; endH: number } | null {
+function parseHM(s: string): number | null {
+  const [h, m] = s.split(":").map((v) => parseInt(v, 10));
+  if (Number.isNaN(h)) return null;
+  return h * 60 + (Number.isNaN(m) ? 0 : m);
+}
+
+function parseRange(time: string): { startMin: number; endMin: number } | null {
   if (!time) return null;
   if (time.includes("-")) {
     const [a, b] = time.split("-");
-    const ah = parseInt(a.split(":")[0], 10);
-    const bh = parseInt(b.split(":")[0], 10);
-    if (Number.isNaN(ah) || Number.isNaN(bh)) return null;
-    return { startH: ah, endH: bh };
+    const s = parseHM(a);
+    const e = parseHM(b);
+    if (s == null || e == null) return null;
+    return { startMin: s, endMin: e };
   }
-  const h = parseInt(time.split(":")[0], 10);
-  if (Number.isNaN(h)) return null;
-  return { startH: h, endH: h };
+  const s = parseHM(time);
+  if (s == null) return null;
+  return { startMin: s, endMin: s };
+}
+
+interface Block {
+  id: string;
+  label: string;
+  sub: string;
+  bg: string;
+  startMin: number;
+  durationMin: number;
+  recurring?: boolean;
 }
 
 export function DayPanel({
@@ -64,7 +85,8 @@ export function DayPanel({
   const [duration, setDuration] = useState("60");
   const [kind, setKind] = useState<AddKind>("personal");
 
-  const work = parseRange(settings.workTime || "");
+  const workStr = workTimeFor(settings, dateKey);
+  const work = parseRange(workStr);
 
   const dt = new Date(dateKey + "T00:00:00");
   const formatted = dt.toLocaleDateString("pt-BR", {
@@ -73,33 +95,38 @@ export function DayPanel({
     month: "long",
   });
 
-  function slotItems(hour: number) {
-    const items: { label: string; bg: string; sub?: string; recurring?: boolean; duration?: number }[] = [];
-    allTasks.forEach((t) => {
-      if (t.time && parseInt(t.time.split(":")[0], 10) === hour) {
-        items.push({
-          label: t.title,
-          bg: colorFor(t),
-          sub: t.kind === "work" ? "trabalho" : "pessoal",
-          recurring: !!t.recurringId,
-          duration: t.duration,
-        });
-      }
+  // Build blocks
+  const blocks: Block[] = [];
+  allTasks.forEach((t) => {
+    const start = t.time ? parseHM(t.time) : null;
+    if (start == null) return;
+    blocks.push({
+      id: t.id,
+      label: t.title,
+      sub: t.kind === "work" ? "trabalho" : "pessoal",
+      bg: colorFor(t.kind),
+      startMin: start,
+      durationMin: t.duration ?? 60,
+      recurring: !!t.recurringId,
     });
-    allExercises.forEach((e) => {
-      if (e.time) {
-        const h = parseInt(e.time.split(":")[0], 10);
-        if (h === hour) {
-          items.push({
-            label: e.title,
-            bg: "var(--teal)",
-            sub: "exercício",
-            recurring: !!e.recurringId,
-          });
-        }
-      }
+  });
+  allExercises.forEach((e) => {
+    if (!e.time) return;
+    const r = parseRange(e.time);
+    if (!r) return;
+    blocks.push({
+      id: e.id,
+      label: e.title,
+      sub: "exercício",
+      bg: colorFor("exercise"),
+      startMin: r.startMin,
+      durationMin: Math.max(15, r.endMin - r.startMin || 60),
+      recurring: !!e.recurringId,
     });
-    return items;
+  });
+
+  function topFor(min: number) {
+    return ((min - START_H * 60) / 60) * HOUR_H;
   }
 
   function addAt(hour: number) {
@@ -107,8 +134,10 @@ export function DayPanel({
     const time = `${String(hour).padStart(2, "0")}:00`;
     const dur = duration ? Number(duration) : undefined;
     if (kind === "exercise") {
-      const endH = hour + Math.ceil((dur ?? 60) / 60);
-      const endTime = `${String(Math.min(23, endH)).padStart(2, "0")}:00`;
+      const endMin = hour * 60 + (dur ?? 60);
+      const eh = Math.floor(endMin / 60);
+      const em = endMin % 60;
+      const endTime = `${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`;
       actions.addExercise(dateKey, {
         title: title.trim(),
         time: `${time}-${endTime}`,
@@ -127,13 +156,16 @@ export function DayPanel({
     setAdding(null);
   }
 
+  const hours: number[] = [];
+  for (let h = START_H; h < END_H; h++) hours.push(h);
+
   return (
     <div className="fixed inset-0 z-50 flex">
       <div
         className="flex-1 bg-black/30 backdrop-blur-sm"
         onClick={onClose}
       />
-      <aside className="w-full sm:w-[480px] bg-card h-full overflow-y-auto shadow-2xl border-l border-border">
+      <aside className="w-full sm:w-[520px] bg-card h-full overflow-y-auto shadow-2xl border-l border-border">
         <header className="sticky top-0 bg-card/95 backdrop-blur border-b border-border px-5 py-4 flex items-center justify-between z-10">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -171,96 +203,118 @@ export function DayPanel({
               className="inline-block h-2 w-2 rounded-sm align-middle mr-1.5"
               style={{ background: "color-mix(in oklab, var(--pink-bg) 80%, transparent)" }}
             />
-            Trabalho: {settings.workTime}
+            Trabalho: {workStr}
           </p>
         )}
 
-        <ol className="px-5 py-4 space-y-1">
-          {HOURS.map((h) => {
-            const items = slotItems(h);
-            const inWork = work && h >= work.startH && h < work.endH;
-            return (
-              <li key={h} className="flex gap-3">
-                <div className="w-12 shrink-0 pt-2 text-xs text-muted-foreground font-mono">
-                  {String(h).padStart(2, "0")}:00
-                </div>
+        <div className="px-5 py-4">
+          <div
+            className="relative"
+            style={{ height: TOTAL_H }}
+          >
+            {/* hour grid */}
+            {hours.map((h) => {
+              const inWork =
+                work && h * 60 >= work.startMin && h * 60 < work.endMin;
+              return (
                 <div
-                  className={`flex-1 py-1.5 min-h-[44px] border-l border-dashed border-border pl-3 group relative rounded-r-md ${
-                    inWork ? "bg-[color:var(--pink-bg)]/40" : ""
-                  }`}
+                  key={h}
+                  className="absolute left-0 right-0 flex"
+                  style={{ top: (h - START_H) * HOUR_H, height: HOUR_H }}
                 >
-                  {items.length === 0 && adding !== h && (
-                    <button
-                      onClick={() => setAdding(h)}
-                      className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-[color:var(--pink)]"
-                    >
-                      <Plus size={12} /> adicionar
-                    </button>
-                  )}
-                  {adding === h && (
-                    <div className="space-y-2">
-                      <input
-                        autoFocus
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") addAt(h);
-                          if (e.key === "Escape") setAdding(null);
-                        }}
-                        placeholder="O que vai acontecer?"
-                        className="w-full text-sm rounded-md border border-input bg-background px-2 py-1.5"
-                      />
-                      <div className="flex gap-2">
-                        <select
-                          value={kind}
-                          onChange={(e) => setKind(e.target.value as AddKind)}
-                          className="flex-1 text-xs rounded-md border border-input bg-background px-2 py-1.5"
-                        >
-                          <option value="personal">Pessoal</option>
-                          <option value="work">Trabalho</option>
-                          <option value="exercise">Esporte / Exercício</option>
-                        </select>
-                        <input
-                          type="number"
-                          min={0}
-                          value={duration}
-                          onChange={(e) => setDuration(e.target.value)}
-                          placeholder="min"
-                          title="Duração (minutos)"
-                          className="w-20 text-xs rounded-md border border-input bg-background px-2 py-1.5"
-                        />
-                        <button
-                          onClick={() => addAt(h)}
-                          className="text-xs px-3 rounded-md bg-[color:var(--pink)] text-white"
-                        >
-                          OK
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  <div className="space-y-1.5">
-                    {items.map((it, i) => (
-                      <div
-                        key={i}
-                        className="rounded-md px-3 py-1.5 text-sm text-white shadow-sm"
-                        style={{ background: it.bg }}
+                  <div className="w-12 shrink-0 pt-1 text-xs text-muted-foreground font-mono">
+                    {String(h).padStart(2, "0")}:00
+                  </div>
+                  <div
+                    className={`flex-1 border-l border-t border-dashed border-border relative group ${
+                      inWork ? "bg-[color:var(--pink-bg)]/40" : ""
+                    }`}
+                  >
+                    {adding !== h && (
+                      <button
+                        onClick={() => setAdding(h)}
+                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-[color:var(--pink)]"
                       >
-                        <p className="leading-tight flex items-center gap-1.5">
-                          {it.label}
-                          {it.recurring && <Repeat size={11} className="opacity-90" />}
-                        </p>
-                        <p className="text-[10px] uppercase tracking-wide opacity-80">
-                          {it.sub}
-                          {it.duration ? ` · ${it.duration} min` : ""}
-                        </p>
+                        <Plus size={12} /> add
+                      </button>
+                    )}
+                    {adding === h && (
+                      <div className="absolute inset-x-1 top-1 bg-card border border-border rounded-md p-2 space-y-2 shadow-md z-10">
+                        <input
+                          autoFocus
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") addAt(h);
+                            if (e.key === "Escape") setAdding(null);
+                          }}
+                          placeholder="O que vai acontecer?"
+                          className="w-full text-sm rounded-md border border-input bg-background px-2 py-1.5"
+                        />
+                        <div className="flex gap-2">
+                          <select
+                            value={kind}
+                            onChange={(e) => setKind(e.target.value as AddKind)}
+                            className="flex-1 text-xs rounded-md border border-input bg-background px-2 py-1.5"
+                          >
+                            <option value="personal">Pessoal</option>
+                            <option value="work">Trabalho</option>
+                            <option value="exercise">Esporte</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={0}
+                            value={duration}
+                            onChange={(e) => setDuration(e.target.value)}
+                            placeholder="min"
+                            className="w-16 text-xs rounded-md border border-input bg-background px-2 py-1.5"
+                          />
+                          <button
+                            onClick={() => addAt(h)}
+                            className="text-xs px-3 rounded-md bg-[color:var(--pink)] text-white"
+                          >
+                            OK
+                          </button>
+                        </div>
                       </div>
-                    ))}
+                    )}
                   </div>
                 </div>
-              </li>
-            );
-          })}
-        </ol>
+              );
+            })}
+
+            {/* event blocks layer */}
+            <div
+              className="absolute left-12 right-0 top-0"
+              style={{ height: TOTAL_H }}
+            >
+              {blocks.map((b) => {
+                const top = topFor(b.startMin);
+                const height = Math.max(22, (b.durationMin / 60) * HOUR_H - 2);
+                if (top < 0 || top > TOTAL_H) return null;
+                return (
+                  <div
+                    key={b.id}
+                    className="absolute left-1 right-1 rounded-md px-2 py-1 text-xs text-white shadow-sm overflow-hidden"
+                    style={{
+                      top: top + 1,
+                      height,
+                      background: b.bg,
+                    }}
+                  >
+                    <p className="leading-tight flex items-center gap-1 font-medium truncate">
+                      {b.label}
+                      {b.recurring && <Repeat size={10} className="opacity-90 shrink-0" />}
+                    </p>
+                    <p className="text-[10px] uppercase tracking-wide opacity-80">
+                      {b.sub} · {b.durationMin}min
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </aside>
     </div>
   );

@@ -73,6 +73,7 @@ export interface DayData {
   recurringExerciseSkipped: string[];
 }
 
+export type WeekdayKey = "0" | "1" | "2" | "3" | "4" | "5" | "6";
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
@@ -80,8 +81,14 @@ export interface Settings {
   waterGoal: number;
   readingTime: string; // "21:00-22:00"
   studyTime: string;
-  workTime: string; // "09:00-18:00"
+  workTime: string; // default "09:00-18:00" — fallback
+  workTimes: Partial<Record<WeekdayKey, string>>; // per weekday override
   currentBook: { title: string; page: number; total: number };
+}
+
+export function workTimeFor(settings: Settings, dateKey: string): string {
+  const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
+  return settings.workTimes?.[dow] ?? settings.workTime ?? "";
 }
 
 const STORAGE_KEY = "routine.v1";
@@ -126,6 +133,7 @@ const defaultSettings: Settings = {
   readingTime: "21:00-22:00",
   studyTime: "19:00-20:00",
   workTime: "09:00-18:00",
+  workTimes: {},
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
 };
 
@@ -220,6 +228,36 @@ export const actions = {
     mutateDay(key, (d) => {
       d.tasks = d.tasks.filter((x) => x.id !== id);
     });
+  },
+  updateTask(key: string, id: string, patch: Partial<Omit<Task, "id">>) {
+    mutateDay(key, (d) => {
+      const t = d.tasks.find((x) => x.id === id);
+      if (t) Object.assign(t, patch);
+    });
+  },
+  updateRecurring(id: string, patch: Partial<Omit<RecurringTask, "id">>) {
+    ensureInit();
+    const r = db.recurring.find((x) => x.id === id);
+    if (r) {
+      Object.assign(r, patch);
+      persist();
+      emit();
+    }
+  },
+  updateExercise(key: string, id: string, patch: Partial<Omit<Exercise, "id">>) {
+    mutateDay(key, (d) => {
+      const e = d.exercises.find((x) => x.id === id);
+      if (e) Object.assign(e, patch);
+    });
+  },
+  updateRecurringExercise(id: string, patch: Partial<Omit<RecurringExercise, "id">>) {
+    ensureInit();
+    const r = db.recurringExercises.find((x) => x.id === id);
+    if (r) {
+      Object.assign(r, patch);
+      persist();
+      emit();
+    }
   },
   addExercise(key: string, e: Omit<Exercise, "id" | "done">) {
     mutateDay(key, (d) => {
