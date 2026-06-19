@@ -307,9 +307,19 @@ export const actions = {
     });
   },
   setPages(key: string, pages: number) {
+    let delta = 0;
     mutateDay(key, (d) => {
-      d.reading.pages = Math.max(0, pages);
+      const newP = Math.max(0, pages);
+      delta = newP - d.reading.pages;
+      d.reading.pages = newP;
     });
+    if (delta !== 0) {
+      const book = settings.currentBook;
+      const nextPage = Math.max(0, Math.min(book.total, book.page + delta));
+      settings = { ...settings, currentBook: { ...book, page: nextPage } };
+      persistSettings();
+      emit();
+    }
   },
   setWater(key: string, liters: number) {
     mutateDay(key, (d) => {
