@@ -7,7 +7,7 @@ import { FoodSection } from "@/components/sections/FoodSection";
 import { FinanceSection } from "@/components/sections/FinanceSection";
 import { ReadingSection } from "@/components/sections/ReadingSection";
 import { WaterSection } from "@/components/sections/WaterSection";
-import { PomodoroSection } from "@/components/sections/PomodoroSection";
+
 import {
   useDay,
   useSettings,
