@@ -7,7 +7,7 @@ import { FoodSection } from "@/components/sections/FoodSection";
 import { FinanceSection } from "@/components/sections/FinanceSection";
 import { ReadingSection } from "@/components/sections/ReadingSection";
 import { WaterSection } from "@/components/sections/WaterSection";
-import { PomodoroSection } from "@/components/sections/PomodoroSection";
+
 import {
   useDay,
   useSettings,
@@ -157,7 +157,6 @@ function TodayPage() {
           <div className="grid gap-5 content-start">
             <FinanceSection dateKey={dateKey} expenses={day.expenses} />
             <WaterSection dateKey={dateKey} liters={day.water ?? 0} />
-            <PomodoroSection />
           </div>
         </div>
       </div>

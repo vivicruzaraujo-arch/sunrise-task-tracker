@@ -1,0 +1,370 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import {
+  Wallet,
+  Plus,
+  Trash2,
+  TrendingUp,
+  TrendingDown,
+  PiggyBank,
+  Save,
+} from "lucide-react";
+import { AppLayout } from "@/components/AppLayout";
+import { Progress } from "@/components/SectionCard";
+import {
+  useSettings,
+  useAllDays,
+  actions,
+  type FixedExpense,
+} from "@/lib/store";
+
+export const Route = createFileRoute("/financas")({
+  head: () => ({
+    meta: [
+      { title: "Finanças — Rotina" },
+      {
+        name: "description",
+        content: "Controle financeiro mensal com orçamento diário.",
+      },
+    ],
+  }),
+  component: FinancePage,
+});
+
+function monthKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function daysInMonth(year: number, month: number) {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+function FinancePage() {
+  const settings = useSettings();
+  const days = useAllDays();
+  const now = new Date();
+  const ym = monthKey(now);
+  const dim = daysInMonth(now.getFullYear(), now.getMonth());
+  const today = now.getDate();
+
+  const monthExpenses = useMemo(() => {
+    const out: { date: string; amount: number; desc: string }[] = [];
+    for (const [k, d] of Object.entries(days)) {
+      if (!k.startsWith(ym)) continue;
+      for (const e of d.expenses) {
+        out.push({ date: k, amount: Number(e.amount) || 0, desc: e.desc });
+      }
+    }
+    return out;
+  }, [days, ym]);
+
+  const spentToDate = monthExpenses
+    .filter((e) => Number(e.date.slice(8, 10)) <= today)
+    .reduce((s, e) => s + e.amount, 0);
+  const spentBeforeToday = monthExpenses
+    .filter((e) => Number(e.date.slice(8, 10)) < today)
+    .reduce((s, e) => s + e.amount, 0);
+  const spentToday = spentToDate - spentBeforeToday;
+
+  const fixedTotal = settings.fixedExpenses.reduce(
+    (s, f) => s + (Number(f.amount) || 0),
+    0,
+  );
+  const disposable = Math.max(0, settings.income - settings.saved - fixedTotal);
+  const perDay = dim > 0 ? disposable / dim : 0;
+  const allowedToDate = perDay * today;
+  const rollingBalance = allowedToDate - spentToDate; // positive = sobra; saldo extra para hoje
+  const availableToday = perDay + (allowedToDate - perDay - spentBeforeToday);
+  // simplified: availableToday = perDay * today - spentBeforeToday
+  const totalAvailableToday = Math.max(
+    0,
+    perDay * today - spentBeforeToday,
+  );
+
+  const monthSpent = monthExpenses.reduce((s, e) => s + e.amount, 0);
+  const monthPct = disposable > 0 ? (monthSpent / disposable) * 100 : 0;
+
+  // forms
+  const [income, setIncome] = useState(String(settings.income));
+  const [saved, setSaved] = useState(String(settings.saved));
+  const [fxDesc, setFxDesc] = useState("");
+  const [fxAmount, setFxAmount] = useState("");
+  const [confirmation, setConfirmation] = useState(false);
+
+  function saveTotals(e: React.FormEvent) {
+    e.preventDefault();
+    actions.updateSettings({
+      income: Number(income) || 0,
+      saved: Number(saved) || 0,
+    });
+    setConfirmation(true);
+    setTimeout(() => setConfirmation(false), 1500);
+  }
+  function addFixed() {
+    if (!fxDesc.trim() || !fxAmount) return;
+    const next: FixedExpense = {
+      id: crypto.randomUUID(),
+      desc: fxDesc.trim(),
+      amount: Number(fxAmount) || 0,
+    };
+    actions.updateSettings({
+      fixedExpenses: [...settings.fixedExpenses, next],
+    });
+    setFxDesc("");
+    setFxAmount("");
+  }
+  function removeFixed(id: string) {
+    actions.updateSettings({
+      fixedExpenses: settings.fixedExpenses.filter((f) => f.id !== id),
+    });
+  }
+
+  return (
+    <AppLayout>
+      <div className="max-w-4xl mx-auto px-5 md:px-10 py-8 md:py-12">
+        <header className="mb-8">
+          <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--pink)] font-medium">
+            Controle mensal
+          </p>
+          <h1 className="font-serif text-3xl md:text-5xl mt-2">Finanças</h1>
+          <p className="text-sm text-muted-foreground mt-2 capitalize">
+            {now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+          </p>
+        </header>
+
+        {/* Hero — saldo do dia */}
+        <div className="card-base border-l-pink p-6 md:p-8 mb-6">
+          <p className="text-xs uppercase tracking-wider text-[color:var(--pink)] font-medium">
+            Você pode gastar hoje
+          </p>
+          <p
+            className="font-serif text-5xl md:text-6xl mt-2"
+            style={{
+              color:
+                totalAvailableToday - spentToday >= 0
+                  ? "var(--teal-deep)"
+                  : "var(--pink)",
+            }}
+          >
+            R$ {(totalAvailableToday - spentToday).toFixed(2)}
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Limite diário base: <strong>R$ {perDay.toFixed(2)}</strong>
+            {" · "}
+            Saldo acumulado:{" "}
+            <strong
+              style={{
+                color:
+                  rollingBalance >= 0 ? "var(--teal-deep)" : "var(--pink)",
+              }}
+            >
+              {rollingBalance >= 0 ? "+" : ""}R$ {rollingBalance.toFixed(2)}
+            </strong>
+          </p>
+
+          <div className="mt-5">
+            <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+              <span>Mês: R$ {monthSpent.toFixed(2)}</span>
+              <span>Disponível: R$ {disposable.toFixed(2)}</span>
+            </div>
+            <Progress value={monthPct} color="pink" />
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-4 mb-6">
+          <KPI
+            label="Ganhei"
+            value={`R$ ${settings.income.toFixed(2)}`}
+            icon={<TrendingUp size={14} />}
+            color="var(--teal-deep)"
+          />
+          <KPI
+            label="Guardei"
+            value={`R$ ${settings.saved.toFixed(2)}`}
+            icon={<PiggyBank size={14} />}
+            color="var(--teal)"
+          />
+          <KPI
+            label="Gastos fixos"
+            value={`R$ ${fixedTotal.toFixed(2)}`}
+            icon={<TrendingDown size={14} />}
+            color="var(--pink)"
+          />
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-5">
+          {/* Receita / Reserva */}
+          <section className="card-base border-l-teal-deep p-5 md:p-6">
+            <header className="flex items-center gap-2 mb-4">
+              <Wallet size={18} className="text-[color:var(--teal-deep)]" />
+              <h2 className="font-serif text-xl md:text-2xl">Mês atual</h2>
+            </header>
+            <form onSubmit={saveTotals} className="space-y-3">
+              <label className="block">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Quanto ganhei (R$)
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={income}
+                  onChange={(e) => setIncome(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Quanto guardei (R$)
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={saved}
+                  onChange={(e) => setSaved(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+              </label>
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
+                >
+                  <Save size={14} /> Salvar
+                </button>
+                {confirmation && (
+                  <span className="text-xs text-[color:var(--teal-deep)]">
+                    Salvo ✓
+                  </span>
+                )}
+              </div>
+            </form>
+          </section>
+
+          {/* Gastos fixos */}
+          <section className="card-base border-l-pink-soft p-5 md:p-6">
+            <header className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <TrendingDown
+                  size={18}
+                  className="text-[color:var(--pink)]"
+                />
+                <h2 className="font-serif text-xl md:text-2xl">Gastos fixos</h2>
+              </div>
+              <span className="text-sm font-medium text-[color:var(--pink)]">
+                R$ {fixedTotal.toFixed(2)}
+              </span>
+            </header>
+            <ul className="divide-y divide-border mb-3">
+              {settings.fixedExpenses.length === 0 && (
+                <li className="text-sm text-muted-foreground py-2">
+                  Nenhum gasto fixo cadastrado.
+                </li>
+              )}
+              {settings.fixedExpenses.map((f) => (
+                <li
+                  key={f.id}
+                  className="flex items-center gap-3 py-2.5 group"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate">{f.desc}</p>
+                  </div>
+                  <span className="text-sm font-medium">
+                    R$ {f.amount.toFixed(2)}
+                  </span>
+                  <button
+                    onClick={() => removeFixed(f.id)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                    aria-label="Remover"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-[1fr_110px_auto] gap-2">
+              <input
+                value={fxDesc}
+                onChange={(e) => setFxDesc(e.target.value)}
+                placeholder="Aluguel, internet…"
+                className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={fxAmount}
+                onChange={(e) => setFxAmount(e.target.value)}
+                placeholder="R$"
+                className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+              />
+              <button
+                onClick={addFixed}
+                className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* Gastos do mês */}
+        <section className="card-base border-l-teal p-5 md:p-6 mt-5">
+          <header className="flex items-center justify-between mb-4">
+            <h2 className="font-serif text-xl md:text-2xl">Gastos do mês</h2>
+            <span className="text-sm text-muted-foreground">
+              {monthExpenses.length} lançamento
+              {monthExpenses.length === 1 ? "" : "s"}
+            </span>
+          </header>
+          {monthExpenses.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Registre seus gastos diários na aba <strong>Hoje</strong>.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border max-h-72 overflow-y-auto">
+              {[...monthExpenses]
+                .sort((a, b) => (a.date < b.date ? 1 : -1))
+                .map((e, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center gap-3 py-2 text-sm"
+                  >
+                    <span className="text-xs text-muted-foreground w-16 tabular-nums">
+                      {e.date.slice(8, 10)}/{e.date.slice(5, 7)}
+                    </span>
+                    <span className="flex-1 truncate">{e.desc}</span>
+                    <span className="font-medium">
+                      R$ {e.amount.toFixed(2)}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </AppLayout>
+  );
+}
+
+function KPI({
+  label,
+  value,
+  icon,
+  color,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+  color: string;
+}) {
+  return (
+    <div className="card-base p-4">
+      <div
+        className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium"
+        style={{ color }}
+      >
+        {icon}
+        {label}
+      </div>
+      <p className="font-serif text-2xl mt-1">{value}</p>
+    </div>
+  );
+}

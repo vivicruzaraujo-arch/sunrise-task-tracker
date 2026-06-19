@@ -74,16 +74,24 @@ export interface DayData {
 }
 
 export type WeekdayKey = "0" | "1" | "2" | "3" | "4" | "5" | "6";
+export interface FixedExpense {
+  id: string;
+  desc: string;
+  amount: number;
+}
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
   spendMax: number;
   waterGoal: number;
-  readingTime: string; // "21:00-22:00"
+  readingTime: string;
   studyTime: string;
-  workTime: string; // default "09:00-18:00" — fallback
-  workTimes: Partial<Record<WeekdayKey, string>>; // per weekday override
+  workTime: string;
+  workTimes: Partial<Record<WeekdayKey, string>>;
   currentBook: { title: string; page: number; total: number };
+  income: number;
+  saved: number;
+  fixedExpenses: FixedExpense[];
 }
 
 export function workTimeFor(settings: Settings, dateKey: string): string {
@@ -135,6 +143,9 @@ const defaultSettings: Settings = {
   workTime: "09:00-18:00",
   workTimes: {},
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
+  income: 0,
+  saved: 0,
+  fixedExpenses: [],
 };
 
 function loadDB(): DB {
@@ -296,9 +307,19 @@ export const actions = {
     });
   },
   setPages(key: string, pages: number) {
+    let delta = 0;
     mutateDay(key, (d) => {
-      d.reading.pages = Math.max(0, pages);
+      const newP = Math.max(0, pages);
+      delta = newP - d.reading.pages;
+      d.reading.pages = newP;
     });
+    if (delta !== 0) {
+      const book = settings.currentBook;
+      const nextPage = Math.max(0, Math.min(book.total, book.page + delta));
+      settings = { ...settings, currentBook: { ...book, page: nextPage } };
+      persistSettings();
+      emit();
+    }
   },
   setWater(key: string, liters: number) {
     mutateDay(key, (d) => {
