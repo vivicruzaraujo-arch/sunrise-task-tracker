@@ -75,17 +75,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <main className="md:pl-60 pb-24 md:pb-0 min-h-screen">{children}</main>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border">
-        <ul className="grid grid-cols-5">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border overflow-x-auto">
+        <ul className="flex min-w-max">
           {nav.map((item) => {
             const active =
               item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
             const Icon = item.icon;
             return (
-              <li key={item.to}>
+              <li key={item.to} className="flex-1 min-w-[68px]">
                 <Link
                   to={item.to}
-                  className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 text-[11px] ${
                     active
                       ? "text-[color:var(--pink)] font-medium"
                       : "text-muted-foreground"
