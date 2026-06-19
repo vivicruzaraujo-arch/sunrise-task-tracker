@@ -74,16 +74,24 @@ export interface DayData {
 }
 
 export type WeekdayKey = "0" | "1" | "2" | "3" | "4" | "5" | "6";
+export interface FixedExpense {
+  id: string;
+  desc: string;
+  amount: number;
+}
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
   spendMax: number;
   waterGoal: number;
-  readingTime: string; // "21:00-22:00"
+  readingTime: string;
   studyTime: string;
-  workTime: string; // default "09:00-18:00" — fallback
-  workTimes: Partial<Record<WeekdayKey, string>>; // per weekday override
+  workTime: string;
+  workTimes: Partial<Record<WeekdayKey, string>>;
   currentBook: { title: string; page: number; total: number };
+  income: number;
+  saved: number;
+  fixedExpenses: FixedExpense[];
 }
 
 export function workTimeFor(settings: Settings, dateKey: string): string {
