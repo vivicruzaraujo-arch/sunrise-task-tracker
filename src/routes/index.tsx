@@ -157,7 +157,6 @@ function TodayPage() {
           <div className="grid gap-5 content-start">
             <FinanceSection dateKey={dateKey} expenses={day.expenses} />
             <WaterSection dateKey={dateKey} liters={day.water ?? 0} />
-            <PomodoroSection />
           </div>
         </div>
       </div>

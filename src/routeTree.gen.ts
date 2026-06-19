@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SemanaRouteImport } from './routes/semana'
 import { Route as PomodoroRouteImport } from './routes/pomodoro'
 import { Route as HistoricoRouteImport } from './routes/historico'
+import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as IndexRouteImport } from './routes/index'
@@ -29,6 +30,11 @@ const PomodoroRoute = PomodoroRouteImport.update({
 const HistoricoRoute = HistoricoRouteImport.update({
   id: '/historico',
   path: '/historico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinancasRoute = FinancasRouteImport.update({
+  id: '/financas',
+  path: '/financas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
+  '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
+  '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
+  '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendario'
     | '/configuracoes'
+    | '/financas'
     | '/historico'
     | '/pomodoro'
     | '/semana'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendario'
     | '/configuracoes'
+    | '/financas'
     | '/historico'
     | '/pomodoro'
     | '/semana'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/calendario'
     | '/configuracoes'
+    | '/financas'
     | '/historico'
     | '/pomodoro'
     | '/semana'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendarioRoute: typeof CalendarioRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
+  FinancasRoute: typeof FinancasRoute
   HistoricoRoute: typeof HistoricoRoute
   PomodoroRoute: typeof PomodoroRoute
   SemanaRoute: typeof SemanaRoute
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/historico'
       fullPath: '/historico'
       preLoaderRoute: typeof HistoricoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financas': {
+      id: '/financas'
+      path: '/financas'
+      fullPath: '/financas'
+      preLoaderRoute: typeof FinancasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracoes': {
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendarioRoute: CalendarioRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
+  FinancasRoute: FinancasRoute,
   HistoricoRoute: HistoricoRoute,
   PomodoroRoute: PomodoroRoute,
   SemanaRoute: SemanaRoute,
