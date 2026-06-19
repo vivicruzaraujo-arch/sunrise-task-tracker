@@ -5,6 +5,8 @@ import {
   Home,
   History,
   Settings as SettingsIcon,
+  Timer,
+  Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -12,6 +14,8 @@ const nav = [
   { to: "/", label: "Hoje", icon: Home },
   { to: "/semana", label: "Semana", icon: CalendarRange },
   { to: "/calendario", label: "Calendário", icon: CalendarDays },
+  { to: "/financas", label: "Finanças", icon: Wallet },
+  { to: "/pomodoro", label: "Pomodoro", icon: Timer },
   { to: "/historico", label: "Histórico", icon: History },
   { to: "/configuracoes", label: "Configurações", icon: SettingsIcon },
 ] as const;
