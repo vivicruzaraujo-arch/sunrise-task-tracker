@@ -143,6 +143,9 @@ const defaultSettings: Settings = {
   workTime: "09:00-18:00",
   workTimes: {},
   currentBook: { title: "Meu livro atual", page: 87, total: 320 },
+  income: 0,
+  saved: 0,
+  fixedExpenses: [],
 };
 
 function loadDB(): DB {
