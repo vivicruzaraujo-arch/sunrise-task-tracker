@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SemanaRouteImport } from './routes/semana'
+import { Route as PomodoroRouteImport } from './routes/pomodoro'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CalendarioRouteImport } from './routes/calendario'
@@ -18,6 +19,11 @@ import { Route as IndexRouteImport } from './routes/index'
 const SemanaRoute = SemanaRouteImport.update({
   id: '/semana',
   path: '/semana',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PomodoroRoute = PomodoroRouteImport.update({
+  id: '/pomodoro',
+  path: '/pomodoro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoricoRoute = HistoricoRouteImport.update({
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/historico': typeof HistoricoRoute
+  '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/historico': typeof HistoricoRoute
+  '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
 }
 export interface FileRoutesById {
@@ -61,19 +69,33 @@ export interface FileRoutesById {
   '/calendario': typeof CalendarioRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/historico': typeof HistoricoRoute
+  '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/calendario' | '/configuracoes' | '/historico' | '/semana'
+  fullPaths:
+    | '/'
+    | '/calendario'
+    | '/configuracoes'
+    | '/historico'
+    | '/pomodoro'
+    | '/semana'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/calendario' | '/configuracoes' | '/historico' | '/semana'
+  to:
+    | '/'
+    | '/calendario'
+    | '/configuracoes'
+    | '/historico'
+    | '/pomodoro'
+    | '/semana'
   id:
     | '__root__'
     | '/'
     | '/calendario'
     | '/configuracoes'
     | '/historico'
+    | '/pomodoro'
     | '/semana'
   fileRoutesById: FileRoutesById
 }
@@ -82,6 +104,7 @@ export interface RootRouteChildren {
   CalendarioRoute: typeof CalendarioRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   HistoricoRoute: typeof HistoricoRoute
+  PomodoroRoute: typeof PomodoroRoute
   SemanaRoute: typeof SemanaRoute
 }
 
@@ -92,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/semana'
       fullPath: '/semana'
       preLoaderRoute: typeof SemanaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pomodoro': {
+      id: '/pomodoro'
+      path: '/pomodoro'
+      fullPath: '/pomodoro'
+      preLoaderRoute: typeof PomodoroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/historico': {
@@ -130,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarioRoute: CalendarioRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   HistoricoRoute: HistoricoRoute,
+  PomodoroRoute: PomodoroRoute,
   SemanaRoute: SemanaRoute,
 }
 export const routeTree = rootRouteImport
