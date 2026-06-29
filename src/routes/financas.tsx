@@ -8,6 +8,7 @@ import {
   TrendingDown,
   PiggyBank,
   Save,
+  CreditCard,
 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { Progress } from "@/components/SectionCard";
@@ -16,7 +17,9 @@ import {
   useAllDays,
   actions,
   type FixedExpense,
+  type Installment,
 } from "@/lib/store";
+
 
 export const Route = createFileRoute("/financas")({
   head: () => ({
