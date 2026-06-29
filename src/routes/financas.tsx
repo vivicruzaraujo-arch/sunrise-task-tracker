@@ -171,6 +171,9 @@ function FinancePage() {
     actions.updateSettings({
       installments: installmentsList.filter((i) => i.id !== id),
     });
+  }
+
+
 
 
   return (
