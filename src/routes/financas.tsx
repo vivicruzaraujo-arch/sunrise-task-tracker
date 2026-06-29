@@ -149,6 +149,29 @@ function FinancePage() {
       fixedExpenses: settings.fixedExpenses.filter((f) => f.id !== id),
     });
   }
+  function addInstallment() {
+    if (!inDesc.trim() || !inTotal || !inCount) return;
+    const count = Math.max(1, Math.floor(Number(inCount) || 1));
+    const next: Installment = {
+      id: crypto.randomUUID(),
+      desc: inDesc.trim(),
+      totalAmount: Number(inTotal) || 0,
+      installments: count,
+      startMonth: inStart || ym,
+    };
+    actions.updateSettings({
+      installments: [...installmentsList, next],
+    });
+    setInDesc("");
+    setInTotal("");
+    setInCount("");
+    setInStart(ym);
+  }
+  function removeInstallment(id: string) {
+    actions.updateSettings({
+      installments: installmentsList.filter((i) => i.id !== id),
+    });
+
 
   return (
     <AppLayout>
