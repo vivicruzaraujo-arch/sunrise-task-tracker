@@ -228,7 +228,7 @@ function FinancePage() {
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 mb-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <KPI
             label="Ganhei"
             value={`R$ ${settings.income.toFixed(2)}`}
@@ -247,7 +247,14 @@ function FinancePage() {
             icon={<TrendingDown size={14} />}
             color="var(--pink)"
           />
+          <KPI
+            label="Parcelas do mês"
+            value={`R$ ${installmentsMonthTotal.toFixed(2)}`}
+            icon={<CreditCard size={14} />}
+            color="var(--pink)"
+          />
         </div>
+
 
         <div className="grid md:grid-cols-2 gap-5">
           {/* Receita / Reserva */}
