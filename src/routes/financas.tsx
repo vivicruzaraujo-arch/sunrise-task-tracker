@@ -115,6 +115,11 @@ function FinancePage() {
   const [saved, setSaved] = useState(String(settings.saved));
   const [fxDesc, setFxDesc] = useState("");
   const [fxAmount, setFxAmount] = useState("");
+  const [inDesc, setInDesc] = useState("");
+  const [inTotal, setInTotal] = useState("");
+  const [inCount, setInCount] = useState("");
+  const [inStart, setInStart] = useState(ym);
+
   const [confirmation, setConfirmation] = useState(false);
 
   function saveTotals(e: React.FormEvent) {
