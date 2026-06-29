@@ -370,6 +370,104 @@ function FinancePage() {
           </section>
         </div>
 
+        {/* Compras parceladas */}
+        <section className="card-base border-l-pink p-5 md:p-6 mt-5">
+          <header className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CreditCard size={18} className="text-[color:var(--pink)]" />
+              <h2 className="font-serif text-xl md:text-2xl">Compras parceladas</h2>
+            </div>
+            <span className="text-sm font-medium text-[color:var(--pink)]">
+              R$ {installmentsMonthTotal.toFixed(2)} / mês
+            </span>
+          </header>
+
+          <ul className="divide-y divide-border mb-4">
+            {installmentsList.length === 0 && (
+              <li className="text-sm text-muted-foreground py-2">
+                Nenhuma compra parcelada cadastrada.
+              </li>
+            )}
+            {installmentsList.map((it) => {
+              const [sy, sm] = it.startMonth.split("-").map(Number);
+              const startIdx = sy * 12 + (sm - 1);
+              const currentIdx = now.getFullYear() * 12 + now.getMonth();
+              const parcel = currentIdx - startIdx + 1;
+              const perInst =
+                it.installments > 0 ? it.totalAmount / it.installments : 0;
+              const current = Math.min(Math.max(parcel, 0), it.installments);
+              const finished = parcel > it.installments;
+              const notStarted = parcel < 1;
+              return (
+                <li
+                  key={it.id}
+                  className="flex items-center gap-3 py-2.5 group"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate">{it.desc}</p>
+                    <p className="text-xs text-muted-foreground">
+                      R$ {it.totalAmount.toFixed(2)} em {it.installments}x ·{" "}
+                      {notStarted
+                        ? `inicia em ${it.startMonth}`
+                        : finished
+                          ? "quitado"
+                          : `parcela ${current}/${it.installments}`}
+                    </p>
+                  </div>
+                  <span className="text-sm font-medium">
+                    R$ {perInst.toFixed(2)}
+                  </span>
+                  <button
+                    onClick={() => removeInstallment(it.id)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                    aria-label="Remover"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_90px_130px_auto] gap-2">
+            <input
+              value={inDesc}
+              onChange={(e) => setInDesc(e.target.value)}
+              placeholder="Notebook, sofá…"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="number"
+              step="0.01"
+              value={inTotal}
+              onChange={(e) => setInTotal(e.target.value)}
+              placeholder="Total R$"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="number"
+              min="1"
+              value={inCount}
+              onChange={(e) => setInCount(e.target.value)}
+              placeholder="Parcelas"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="month"
+              value={inStart}
+              onChange={(e) => setInStart(e.target.value)}
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <button
+              onClick={addInstallment}
+              className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+        </section>
+
+
         {/* Gastos do mês */}
         <section className="card-base border-l-teal p-5 md:p-6 mt-5">
           <header className="flex items-center justify-between mb-4">
