@@ -155,6 +155,8 @@ const defaultSettings: Settings = {
   income: 0,
   saved: 0,
   fixedExpenses: [],
+  installments: [],
+
 };
 
 function loadDB(): DB {
