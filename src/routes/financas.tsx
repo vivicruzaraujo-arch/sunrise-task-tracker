@@ -72,7 +72,31 @@ function FinancePage() {
     (s, f) => s + (Number(f.amount) || 0),
     0,
   );
-  const disposable = Math.max(0, settings.income - settings.saved - fixedTotal);
+
+  // Parcelas ativas no mês atual
+  const installmentsList = settings.installments ?? [];
+  const activeInstallments = installmentsList
+    .map((it) => {
+      const [sy, sm] = it.startMonth.split("-").map(Number);
+      const startIdx = sy * 12 + (sm - 1);
+      const currentIdx = now.getFullYear() * 12 + now.getMonth();
+      const parcelNumber = currentIdx - startIdx + 1; // 1-based
+      const perInstallment =
+        it.installments > 0 ? it.totalAmount / it.installments : 0;
+      const active = parcelNumber >= 1 && parcelNumber <= it.installments;
+      return { ...it, parcelNumber, perInstallment, active };
+    })
+    .filter((it) => it.active);
+  const installmentsMonthTotal = activeInstallments.reduce(
+    (s, it) => s + it.perInstallment,
+    0,
+  );
+
+  const disposable = Math.max(
+    0,
+    settings.income - settings.saved - fixedTotal - installmentsMonthTotal,
+  );
+
   const perDay = dim > 0 ? disposable / dim : 0;
   const allowedToDate = perDay * today;
   const rollingBalance = allowedToDate - spentToDate; // positive = sobra; saldo extra para hoje
