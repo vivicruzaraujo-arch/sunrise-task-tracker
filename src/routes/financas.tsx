@@ -8,6 +8,7 @@ import {
   TrendingDown,
   PiggyBank,
   Save,
+  CreditCard,
 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { Progress } from "@/components/SectionCard";
@@ -16,7 +17,9 @@ import {
   useAllDays,
   actions,
   type FixedExpense,
+  type Installment,
 } from "@/lib/store";
+
 
 export const Route = createFileRoute("/financas")({
   head: () => ({
@@ -69,7 +72,31 @@ function FinancePage() {
     (s, f) => s + (Number(f.amount) || 0),
     0,
   );
-  const disposable = Math.max(0, settings.income - settings.saved - fixedTotal);
+
+  // Parcelas ativas no mês atual
+  const installmentsList = settings.installments ?? [];
+  const activeInstallments = installmentsList
+    .map((it) => {
+      const [sy, sm] = it.startMonth.split("-").map(Number);
+      const startIdx = sy * 12 + (sm - 1);
+      const currentIdx = now.getFullYear() * 12 + now.getMonth();
+      const parcelNumber = currentIdx - startIdx + 1; // 1-based
+      const perInstallment =
+        it.installments > 0 ? it.totalAmount / it.installments : 0;
+      const active = parcelNumber >= 1 && parcelNumber <= it.installments;
+      return { ...it, parcelNumber, perInstallment, active };
+    })
+    .filter((it) => it.active);
+  const installmentsMonthTotal = activeInstallments.reduce(
+    (s, it) => s + it.perInstallment,
+    0,
+  );
+
+  const disposable = Math.max(
+    0,
+    settings.income - settings.saved - fixedTotal - installmentsMonthTotal,
+  );
+
   const perDay = dim > 0 ? disposable / dim : 0;
   const allowedToDate = perDay * today;
   const rollingBalance = allowedToDate - spentToDate; // positive = sobra; saldo extra para hoje
@@ -88,6 +115,11 @@ function FinancePage() {
   const [saved, setSaved] = useState(String(settings.saved));
   const [fxDesc, setFxDesc] = useState("");
   const [fxAmount, setFxAmount] = useState("");
+  const [inDesc, setInDesc] = useState("");
+  const [inTotal, setInTotal] = useState("");
+  const [inCount, setInCount] = useState("");
+  const [inStart, setInStart] = useState(ym);
+
   const [confirmation, setConfirmation] = useState(false);
 
   function saveTotals(e: React.FormEvent) {
@@ -117,6 +149,32 @@ function FinancePage() {
       fixedExpenses: settings.fixedExpenses.filter((f) => f.id !== id),
     });
   }
+  function addInstallment() {
+    if (!inDesc.trim() || !inTotal || !inCount) return;
+    const count = Math.max(1, Math.floor(Number(inCount) || 1));
+    const next: Installment = {
+      id: crypto.randomUUID(),
+      desc: inDesc.trim(),
+      totalAmount: Number(inTotal) || 0,
+      installments: count,
+      startMonth: inStart || ym,
+    };
+    actions.updateSettings({
+      installments: [...installmentsList, next],
+    });
+    setInDesc("");
+    setInTotal("");
+    setInCount("");
+    setInStart(ym);
+  }
+  function removeInstallment(id: string) {
+    actions.updateSettings({
+      installments: installmentsList.filter((i) => i.id !== id),
+    });
+  }
+
+
+
 
   return (
     <AppLayout>
@@ -170,7 +228,7 @@ function FinancePage() {
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 mb-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <KPI
             label="Ganhei"
             value={`R$ ${settings.income.toFixed(2)}`}
@@ -189,7 +247,14 @@ function FinancePage() {
             icon={<TrendingDown size={14} />}
             color="var(--pink)"
           />
+          <KPI
+            label="Parcelas do mês"
+            value={`R$ ${installmentsMonthTotal.toFixed(2)}`}
+            icon={<CreditCard size={14} />}
+            color="var(--pink)"
+          />
         </div>
+
 
         <div className="grid md:grid-cols-2 gap-5">
           {/* Receita / Reserva */}
@@ -304,6 +369,104 @@ function FinancePage() {
             </div>
           </section>
         </div>
+
+        {/* Compras parceladas */}
+        <section className="card-base border-l-pink p-5 md:p-6 mt-5">
+          <header className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CreditCard size={18} className="text-[color:var(--pink)]" />
+              <h2 className="font-serif text-xl md:text-2xl">Compras parceladas</h2>
+            </div>
+            <span className="text-sm font-medium text-[color:var(--pink)]">
+              R$ {installmentsMonthTotal.toFixed(2)} / mês
+            </span>
+          </header>
+
+          <ul className="divide-y divide-border mb-4">
+            {installmentsList.length === 0 && (
+              <li className="text-sm text-muted-foreground py-2">
+                Nenhuma compra parcelada cadastrada.
+              </li>
+            )}
+            {installmentsList.map((it) => {
+              const [sy, sm] = it.startMonth.split("-").map(Number);
+              const startIdx = sy * 12 + (sm - 1);
+              const currentIdx = now.getFullYear() * 12 + now.getMonth();
+              const parcel = currentIdx - startIdx + 1;
+              const perInst =
+                it.installments > 0 ? it.totalAmount / it.installments : 0;
+              const current = Math.min(Math.max(parcel, 0), it.installments);
+              const finished = parcel > it.installments;
+              const notStarted = parcel < 1;
+              return (
+                <li
+                  key={it.id}
+                  className="flex items-center gap-3 py-2.5 group"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate">{it.desc}</p>
+                    <p className="text-xs text-muted-foreground">
+                      R$ {it.totalAmount.toFixed(2)} em {it.installments}x ·{" "}
+                      {notStarted
+                        ? `inicia em ${it.startMonth}`
+                        : finished
+                          ? "quitado"
+                          : `parcela ${current}/${it.installments}`}
+                    </p>
+                  </div>
+                  <span className="text-sm font-medium">
+                    R$ {perInst.toFixed(2)}
+                  </span>
+                  <button
+                    onClick={() => removeInstallment(it.id)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                    aria-label="Remover"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_90px_130px_auto] gap-2">
+            <input
+              value={inDesc}
+              onChange={(e) => setInDesc(e.target.value)}
+              placeholder="Notebook, sofá…"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="number"
+              step="0.01"
+              value={inTotal}
+              onChange={(e) => setInTotal(e.target.value)}
+              placeholder="Total R$"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="number"
+              min="1"
+              value={inCount}
+              onChange={(e) => setInCount(e.target.value)}
+              placeholder="Parcelas"
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <input
+              type="month"
+              value={inStart}
+              onChange={(e) => setInStart(e.target.value)}
+              className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
+            />
+            <button
+              onClick={addInstallment}
+              className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+        </section>
+
 
         {/* Gastos do mês */}
         <section className="card-base border-l-teal p-5 md:p-6 mt-5">
