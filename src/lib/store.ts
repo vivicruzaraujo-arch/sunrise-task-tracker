@@ -79,6 +79,13 @@ export interface FixedExpense {
   desc: string;
   amount: number;
 }
+export interface Installment {
+  id: string;
+  desc: string;
+  totalAmount: number;
+  installments: number; // total parcelas
+  startMonth: string; // YYYY-MM (mês da 1ª parcela)
+}
 export interface Settings {
   kcalGoal: number;
   pagesGoal: number;
@@ -92,7 +99,9 @@ export interface Settings {
   income: number;
   saved: number;
   fixedExpenses: FixedExpense[];
+  installments: Installment[];
 }
+
 
 export function workTimeFor(settings: Settings, dateKey: string): string {
   const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
