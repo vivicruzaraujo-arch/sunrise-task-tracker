@@ -427,14 +427,19 @@ function FinancePage() {
               const current = Math.min(Math.max(parcel, 0), it.installments);
               const finished = parcel > it.installments;
               const notStarted = parcel < 1;
+              const Icon = categoryIcon(it.category);
               return (
                 <li
                   key={it.id}
                   className="flex items-center gap-3 py-2.5 group"
                 >
+                  <span className="grid place-items-center h-8 w-8 rounded-full bg-[color:var(--pink-light)] text-[color:var(--pink)] shrink-0">
+                    <Icon size={14} />
+                  </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm truncate">{it.desc}</p>
                     <p className="text-xs text-muted-foreground">
+                      {it.category ? `${it.category} · ` : ""}
                       R$ {it.totalAmount.toFixed(2)} em {it.installments}x ·{" "}
                       {notStarted
                         ? `inicia em ${it.startMonth}`
