@@ -16,9 +16,12 @@ import {
   useSettings,
   useAllDays,
   actions,
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
   type FixedExpense,
   type Installment,
 } from "@/lib/store";
+import { categoryIcon } from "@/components/sections/FinanceSection";
 
 
 export const Route = createFileRoute("/financas")({
