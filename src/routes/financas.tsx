@@ -16,9 +16,12 @@ import {
   useSettings,
   useAllDays,
   actions,
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
   type FixedExpense,
   type Installment,
 } from "@/lib/store";
+import { categoryIcon } from "@/components/sections/FinanceSection";
 
 
 export const Route = createFileRoute("/financas")({
@@ -115,10 +118,12 @@ function FinancePage() {
   const [saved, setSaved] = useState(String(settings.saved));
   const [fxDesc, setFxDesc] = useState("");
   const [fxAmount, setFxAmount] = useState("");
+  const [fxCat, setFxCat] = useState<ExpenseCategory>("Outros");
   const [inDesc, setInDesc] = useState("");
   const [inTotal, setInTotal] = useState("");
   const [inCount, setInCount] = useState("");
   const [inStart, setInStart] = useState(ym);
+  const [inCat, setInCat] = useState<ExpenseCategory>("Outros");
 
   const [confirmation, setConfirmation] = useState(false);
 
@@ -137,12 +142,14 @@ function FinancePage() {
       id: crypto.randomUUID(),
       desc: fxDesc.trim(),
       amount: Number(fxAmount) || 0,
+      category: fxCat,
     };
     actions.updateSettings({
       fixedExpenses: [...settings.fixedExpenses, next],
     });
     setFxDesc("");
     setFxAmount("");
+    setFxCat("Outros");
   }
   function removeFixed(id: string) {
     actions.updateSettings({
@@ -158,6 +165,7 @@ function FinancePage() {
       totalAmount: Number(inTotal) || 0,
       installments: count,
       startMonth: inStart || ym,
+      category: inCat,
     };
     actions.updateSettings({
       installments: [...installmentsList, next],
@@ -166,6 +174,7 @@ function FinancePage() {
     setInTotal("");
     setInCount("");
     setInStart(ym);
+    setInCat("Outros");
   }
   function removeInstallment(id: string) {
     actions.updateSettings({
@@ -324,28 +333,39 @@ function FinancePage() {
                   Nenhum gasto fixo cadastrado.
                 </li>
               )}
-              {settings.fixedExpenses.map((f) => (
-                <li
-                  key={f.id}
-                  className="flex items-center gap-3 py-2.5 group"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm truncate">{f.desc}</p>
-                  </div>
-                  <span className="text-sm font-medium">
-                    R$ {f.amount.toFixed(2)}
-                  </span>
-                  <button
-                    onClick={() => removeFixed(f.id)}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                    aria-label="Remover"
+              {settings.fixedExpenses.map((f) => {
+                const Icon = categoryIcon(f.category);
+                return (
+                  <li
+                    key={f.id}
+                    className="flex items-center gap-3 py-2.5 group"
                   >
-                    <Trash2 size={15} />
-                  </button>
-                </li>
-              ))}
+                    <span className="grid place-items-center h-8 w-8 rounded-full bg-[color:var(--pink-light)] text-[color:var(--pink)] shrink-0">
+                      <Icon size={14} />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{f.desc}</p>
+                      {f.category && (
+                        <p className="text-xs text-muted-foreground">
+                          {f.category}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-sm font-medium">
+                      R$ {f.amount.toFixed(2)}
+                    </span>
+                    <button
+                      onClick={() => removeFixed(f.id)}
+                      className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                      aria-label="Remover"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
-            <div className="grid grid-cols-[1fr_110px_auto] gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_auto_auto] gap-2">
               <input
                 value={fxDesc}
                 onChange={(e) => setFxDesc(e.target.value)}
@@ -360,6 +380,15 @@ function FinancePage() {
                 placeholder="R$"
                 className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
               />
+              <select
+                value={fxCat}
+                onChange={(e) => setFxCat(e.target.value as ExpenseCategory)}
+                className="rounded-md border border-input bg-background px-2 py-2 text-sm min-w-0"
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
               <button
                 onClick={addFixed}
                 className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
@@ -398,14 +427,19 @@ function FinancePage() {
               const current = Math.min(Math.max(parcel, 0), it.installments);
               const finished = parcel > it.installments;
               const notStarted = parcel < 1;
+              const Icon = categoryIcon(it.category);
               return (
                 <li
                   key={it.id}
                   className="flex items-center gap-3 py-2.5 group"
                 >
+                  <span className="grid place-items-center h-8 w-8 rounded-full bg-[color:var(--pink-light)] text-[color:var(--pink)] shrink-0">
+                    <Icon size={14} />
+                  </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm truncate">{it.desc}</p>
                     <p className="text-xs text-muted-foreground">
+                      {it.category ? `${it.category} · ` : ""}
                       R$ {it.totalAmount.toFixed(2)} em {it.installments}x ·{" "}
                       {notStarted
                         ? `inicia em ${it.startMonth}`
@@ -429,7 +463,7 @@ function FinancePage() {
             })}
           </ul>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_90px_130px_auto] gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_110px_90px_130px_auto_auto] gap-2">
             <input
               value={inDesc}
               onChange={(e) => setInDesc(e.target.value)}
@@ -458,6 +492,15 @@ function FinancePage() {
               onChange={(e) => setInStart(e.target.value)}
               className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
             />
+            <select
+              value={inCat}
+              onChange={(e) => setInCat(e.target.value as ExpenseCategory)}
+              className="rounded-md border border-input bg-background px-2 py-2 text-sm min-w-0"
+            >
+              {EXPENSE_CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
             <button
               onClick={addInstallment}
               className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
