@@ -7,26 +7,36 @@ import {
   Car,
   Gamepad2,
   HeartPulse,
+  BookOpen,
+  Dumbbell,
   Package,
 } from "lucide-react";
-import { actions, type Expense, type ExpenseCategory } from "@/lib/store";
+import {
+  actions,
+  EXPENSE_CATEGORIES,
+  type Expense,
+  type ExpenseCategory,
+} from "@/lib/store";
 import { SectionCard } from "../SectionCard";
 
-const categories: ExpenseCategory[] = [
-  "Alimentação",
-  "Transporte",
-  "Lazer",
-  "Saúde",
-  "Outros",
-];
-
-const icons: Record<ExpenseCategory, React.ComponentType<{ size?: number; className?: string }>> = {
+export const CATEGORY_ICONS: Record<
+  ExpenseCategory,
+  React.ComponentType<{ size?: number; className?: string }>
+> = {
   Alimentação: UtensilsCrossed,
-  Transporte: Car,
+  Carro: Car,
   Lazer: Gamepad2,
   Saúde: HeartPulse,
+  Estudos: BookOpen,
+  Fitness: Dumbbell,
   Outros: Package,
 };
+
+export function categoryIcon(cat?: string) {
+  if (cat && cat in CATEGORY_ICONS)
+    return CATEGORY_ICONS[cat as ExpenseCategory];
+  return Package;
+}
 
 export function FinanceSection({
   dateKey,
@@ -70,7 +80,7 @@ export function FinanceSection({
           </li>
         )}
         {expenses.map((e) => {
-          const Icon = icons[e.category];
+          const Icon = categoryIcon(e.category);
           return (
             <li key={e.id} className="flex items-center gap-3 py-2.5 group">
               <span className="grid place-items-center h-8 w-8 rounded-full bg-[color:var(--teal-soft)] text-[color:var(--teal-deep)] shrink-0">
@@ -112,7 +122,7 @@ export function FinanceSection({
           onChange={(e) => setCat(e.target.value as ExpenseCategory)}
           className="rounded-md border border-input bg-background px-2 py-2 text-sm"
         >
-          {categories.map((c) => (
+          {EXPENSE_CATEGORIES.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
