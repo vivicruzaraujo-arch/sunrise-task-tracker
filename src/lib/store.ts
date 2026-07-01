@@ -49,7 +49,23 @@ export interface FoodItem {
   name: string;
   kcal: number;
 }
-export type ExpenseCategory = "Alimentação" | "Transporte" | "Lazer" | "Saúde" | "Outros";
+export type ExpenseCategory =
+  | "Alimentação"
+  | "Carro"
+  | "Lazer"
+  | "Saúde"
+  | "Estudos"
+  | "Fitness"
+  | "Outros";
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  "Alimentação",
+  "Carro",
+  "Lazer",
+  "Saúde",
+  "Estudos",
+  "Fitness",
+  "Outros",
+];
 export interface Expense {
   id: string;
   desc: string;
@@ -78,6 +94,7 @@ export interface FixedExpense {
   id: string;
   desc: string;
   amount: number;
+  category?: ExpenseCategory;
 }
 export interface Installment {
   id: string;
@@ -85,6 +102,7 @@ export interface Installment {
   totalAmount: number;
   installments: number; // total parcelas
   startMonth: string; // YYYY-MM (mês da 1ª parcela)
+  category?: ExpenseCategory;
 }
 export interface Settings {
   kcalGoal: number;
