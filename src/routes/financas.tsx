@@ -142,12 +142,14 @@ function FinancePage() {
       id: crypto.randomUUID(),
       desc: fxDesc.trim(),
       amount: Number(fxAmount) || 0,
+      category: fxCat,
     };
     actions.updateSettings({
       fixedExpenses: [...settings.fixedExpenses, next],
     });
     setFxDesc("");
     setFxAmount("");
+    setFxCat("Outros");
   }
   function removeFixed(id: string) {
     actions.updateSettings({
@@ -163,6 +165,7 @@ function FinancePage() {
       totalAmount: Number(inTotal) || 0,
       installments: count,
       startMonth: inStart || ym,
+      category: inCat,
     };
     actions.updateSettings({
       installments: [...installmentsList, next],
@@ -171,6 +174,7 @@ function FinancePage() {
     setInTotal("");
     setInCount("");
     setInStart(ym);
+    setInCat("Outros");
   }
   function removeInstallment(id: string) {
     actions.updateSettings({
