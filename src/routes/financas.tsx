@@ -463,7 +463,7 @@ function FinancePage() {
             })}
           </ul>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_90px_130px_auto] gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_110px_90px_130px_auto_auto] gap-2">
             <input
               value={inDesc}
               onChange={(e) => setInDesc(e.target.value)}
@@ -492,6 +492,15 @@ function FinancePage() {
               onChange={(e) => setInStart(e.target.value)}
               className="rounded-md border border-input bg-background px-3 py-2 text-sm min-w-0"
             />
+            <select
+              value={inCat}
+              onChange={(e) => setInCat(e.target.value as ExpenseCategory)}
+              className="rounded-md border border-input bg-background px-2 py-2 text-sm min-w-0"
+            >
+              {EXPENSE_CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
             <button
               onClick={addInstallment}
               className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90"
