@@ -1,13 +1,21 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+// ============================================================================
+// TYPES (public API — unchanged from previous localStorage version)
+// ============================================================================
 
 export type Priority = "Alta" | "Média" | "Baixa";
 export type TaskKind = "work" | "personal";
 export type RecurrenceFrequency = "daily" | "weekdays" | "weekly";
+
 export interface Task {
   id: string;
   title: string;
-  time?: string; // HH:MM
-  duration?: number; // minutes
+  time?: string;
+  duration?: number;
   priority: Priority;
   done: boolean;
   kind: TaskKind;
@@ -21,13 +29,13 @@ export interface RecurringTask {
   priority: Priority;
   kind: TaskKind;
   frequency: RecurrenceFrequency;
-  startDate: string; // YYYY-MM-DD
-  endDate?: string; // YYYY-MM-DD, undefined = nunca
+  startDate: string;
+  endDate?: string;
 }
 export interface Exercise {
   id: string;
   title: string;
-  time?: string; // "HH:MM-HH:MM" or "HH:MM"
+  time?: string;
   endTime?: string;
   kcal?: number;
   done: boolean;
@@ -36,7 +44,7 @@ export interface Exercise {
 export interface RecurringExercise {
   id: string;
   title: string;
-  time?: string; // "HH:MM-HH:MM"
+  time?: string;
   kcal?: number;
   frequency: RecurrenceFrequency;
   startDate: string;
@@ -83,8 +91,8 @@ export interface DayData {
   expenses: Expense[];
   reading: ReadingDay;
   water: number;
-  recurringDone: string[]; // recurring task ids marked done on this day
-  recurringSkipped: string[]; // recurring task ids removed for this day only
+  recurringDone: string[];
+  recurringSkipped: string[];
   recurringExerciseDone: string[];
   recurringExerciseSkipped: string[];
 }
@@ -100,8 +108,8 @@ export interface Installment {
   id: string;
   desc: string;
   totalAmount: number;
-  installments: number; // total parcelas
-  startMonth: string; // YYYY-MM (mês da 1ª parcela)
+  installments: number;
+  startMonth: string; // YYYY-MM
   category?: ExpenseCategory;
 }
 export interface Settings {
@@ -120,14 +128,14 @@ export interface Settings {
   installments: Installment[];
 }
 
-
 export function workTimeFor(settings: Settings, dateKey: string): string {
   const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
   return settings.workTimes?.[dow] ?? settings.workTime ?? "";
 }
 
-const STORAGE_KEY = "routine.v1";
-const SETTINGS_KEY = "routine.settings.v1";
+// ============================================================================
+// STATE
+// ============================================================================
 
 interface DB {
   days: Record<string, DayData>;
@@ -169,59 +177,19 @@ const defaultSettings: Settings = {
   studyTime: "19:00-20:00",
   workTime: "09:00-18:00",
   workTimes: {},
-  currentBook: { title: "Meu livro atual", page: 87, total: 320 },
+  currentBook: { title: "Meu livro atual", page: 0, total: 300 },
   income: 0,
   saved: 0,
   fixedExpenses: [],
   installments: [],
-
 };
-
-function loadDB(): DB {
-  const fallback: DB = { days: {}, recurring: [], recurringExercises: [] };
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<DB>;
-    return {
-      days: parsed.days ?? {},
-      recurring: parsed.recurring ?? [],
-      recurringExercises: parsed.recurringExercises ?? [],
-    };
-  } catch {
-    return fallback;
-  }
-}
-function loadSettings(): Settings {
-  if (typeof window === "undefined") return defaultSettings;
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? { ...defaultSettings, ...JSON.parse(raw) } : defaultSettings;
-  } catch {
-    return defaultSettings;
-  }
-}
 
 let db: DB = { days: {}, recurring: [], recurringExercises: [] };
 let settings: Settings = defaultSettings;
-let initialized = false;
+let currentUserId: string | null = null;
+let hydrated = false;
 const listeners = new Set<() => void>();
 
-function ensureInit() {
-  if (initialized || typeof window === "undefined") return;
-  db = loadDB();
-  settings = loadSettings();
-  initialized = true;
-}
-function persist() {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-}
-function persistSettings() {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-}
 function emit() {
   listeners.forEach((l) => l());
 }
@@ -230,6 +198,10 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+// ============================================================================
+// HELPERS
+// ============================================================================
+
 export function todayKey(d: Date = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -237,201 +209,896 @@ export function todayKey(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-export function getDay(key: string): DayData {
-  ensureInit();
-  return db.days[key] ?? emptyDay();
+function currentMonthYear() {
+  const d = new Date();
+  return { mes: d.getMonth() + 1, ano: d.getFullYear() };
 }
 
-function mutateDay(key: string, fn: (d: DayData) => void) {
-  ensureInit();
-  const current = db.days[key] ?? emptyDay();
-  const next = JSON.parse(JSON.stringify(current)) as DayData;
-  fn(next);
-  db.days[key] = next;
-  persist();
+function ensureDay(key: string): DayData {
+  if (!db.days[key]) db.days[key] = emptyDay();
+  return db.days[key];
+}
+
+function stripSeconds(t: string | null | undefined): string | undefined {
+  if (!t) return undefined;
+  return t.length >= 5 ? t.slice(0, 5) : t;
+}
+function normalizeTime(t: string | undefined): string | undefined {
+  if (!t) return undefined;
+  return t.length === 5 ? `${t}:00` : t;
+}
+function toRangeTime(inicio?: string | null, fim?: string | null): string | undefined {
+  const s = stripSeconds(inicio);
+  const e = stripSeconds(fim);
+  if (s && e) return `${s}-${e}`;
+  if (s) return s;
+  return undefined;
+}
+function parseRangeTime(range?: string): { inicio: string | null; fim: string | null } {
+  if (!range) return { inicio: null, fim: null };
+  const [s, e] = range.split("-");
+  return { inicio: normalizeTime(s?.trim()) ?? null, fim: normalizeTime(e?.trim()) ?? null };
+}
+
+// ============================================================================
+// HYDRATE
+// ============================================================================
+
+async function hydrate(userId: string) {
+  const nextDb: DB = { days: {}, recurring: [], recurringExercises: [] };
+  const nextSettings: Settings = { ...defaultSettings };
+
+  try {
+    const [
+      cfg,
+      recTasks,
+      recEx,
+      tasks,
+      treinos,
+      refeicoes,
+      agua,
+      leitura,
+      gastos,
+      gastosFixos,
+      parceladas,
+      financasMes,
+    ] = await Promise.all([
+      supabase.from("configuracoes").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("tarefas_recorrentes").select("*").eq("user_id", userId),
+      supabase.from("treinos_recorrentes").select("*").eq("user_id", userId),
+      supabase.from("tarefas").select("*").eq("user_id", userId),
+      supabase.from("treinos").select("*").eq("user_id", userId),
+      supabase.from("refeicoes").select("*").eq("user_id", userId),
+      supabase.from("agua").select("*").eq("user_id", userId),
+      supabase.from("leitura").select("*").eq("user_id", userId),
+      supabase.from("gastos").select("*").eq("user_id", userId),
+      supabase.from("gastos_fixos").select("*").eq("user_id", userId),
+      supabase.from("compras_parceladas").select("*").eq("user_id", userId),
+      supabase
+        .from("financas_mes")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("mes", currentMonthYear().mes)
+        .eq("ano", currentMonthYear().ano)
+        .maybeSingle(),
+    ]);
+
+    // ----- settings from configuracoes -----
+    if (cfg.data) {
+      const c = cfg.data;
+      nextSettings.kcalGoal = c.meta_calorias ?? defaultSettings.kcalGoal;
+      nextSettings.pagesGoal = c.meta_paginas ?? defaultSettings.pagesGoal;
+      nextSettings.spendMax = Number(c.spend_max) || defaultSettings.spendMax;
+      nextSettings.waterGoal = Number(c.meta_agua) || defaultSettings.waterGoal;
+      nextSettings.readingTime = c.reading_time ?? defaultSettings.readingTime;
+      nextSettings.studyTime = c.study_time ?? defaultSettings.studyTime;
+      nextSettings.workTime = c.work_time ?? defaultSettings.workTime;
+      nextSettings.workTimes =
+        (c.work_times as Settings["workTimes"]) ?? {};
+      nextSettings.currentBook =
+        (c.current_book as Settings["currentBook"]) ?? defaultSettings.currentBook;
+    }
+
+    if (financasMes.data) {
+      nextSettings.income = Number(financasMes.data.salario) || 0;
+      nextSettings.saved = Number(financasMes.data.guardado) || 0;
+    }
+
+    nextSettings.fixedExpenses = (gastosFixos.data ?? []).map((f) => ({
+      id: f.id,
+      desc: f.descricao,
+      amount: Number(f.valor),
+      category: (f.categoria as ExpenseCategory) ?? undefined,
+    }));
+
+    nextSettings.installments = (parceladas.data ?? []).map((p) => ({
+      id: p.id,
+      desc: p.descricao,
+      totalAmount: Number(p.valor_total),
+      installments: p.total_parcelas,
+      startMonth: p.data_inicio.slice(0, 7),
+      category: (p.categoria as ExpenseCategory) ?? undefined,
+    }));
+
+    // ----- recurring tasks -----
+    nextDb.recurring = (recTasks.data ?? []).map((r) => ({
+      id: r.id,
+      title: r.titulo,
+      time: stripSeconds(r.horario),
+      duration: r.duracao_min ?? undefined,
+      priority: r.prioridade as Priority,
+      kind: r.tipo === "trabalho" ? "work" : "personal",
+      frequency: r.frequencia as RecurrenceFrequency,
+      startDate: r.data_inicio,
+      endDate: r.data_fim ?? undefined,
+    }));
+
+    // build per-day recurringDone/Skipped from arrays on recurring rows
+    for (const r of recTasks.data ?? []) {
+      for (const dk of r.done_dates ?? []) {
+        ensureDay(dk).recurringDone.push(r.id);
+      }
+      for (const dk of r.skipped_dates ?? []) {
+        ensureDay(dk).recurringSkipped.push(r.id);
+      }
+    }
+
+    // ----- recurring exercises -----
+    nextDb.recurringExercises = (recEx.data ?? []).map((r) => ({
+      id: r.id,
+      title: r.modalidade,
+      time: toRangeTime(r.horario_inicio, r.horario_fim),
+      kcal: r.calorias_gastas ?? undefined,
+      frequency: r.frequencia as RecurrenceFrequency,
+      startDate: r.data_inicio,
+      endDate: r.data_fim ?? undefined,
+    }));
+    for (const r of recEx.data ?? []) {
+      for (const dk of r.done_dates ?? []) {
+        ensureDay(dk).recurringExerciseDone.push(r.id);
+      }
+      for (const dk of r.skipped_dates ?? []) {
+        ensureDay(dk).recurringExerciseSkipped.push(r.id);
+      }
+    }
+
+    // ----- day rows -----
+    // helper to mutate nextDb.days
+    const dEnsure = (key: string): DayData => {
+      if (!nextDb.days[key]) nextDb.days[key] = emptyDay();
+      return nextDb.days[key];
+    };
+    // move recurring maps from ensureDay above into nextDb (they wrote to db.days above)
+    for (const [k, v] of Object.entries(db.days)) {
+      dEnsure(k).recurringDone = v.recurringDone;
+      dEnsure(k).recurringSkipped = v.recurringSkipped;
+      dEnsure(k).recurringExerciseDone = v.recurringExerciseDone;
+      dEnsure(k).recurringExerciseSkipped = v.recurringExerciseSkipped;
+    }
+
+    for (const t of tasks.data ?? []) {
+      dEnsure(t.data).tasks.push({
+        id: t.id,
+        title: t.titulo,
+        time: stripSeconds(t.horario),
+        duration: t.duracao_min ?? undefined,
+        priority: t.prioridade as Priority,
+        done: t.concluida,
+        kind: t.tipo === "trabalho" ? "work" : "personal",
+      });
+    }
+    for (const e of treinos.data ?? []) {
+      dEnsure(e.data).exercises.push({
+        id: e.id,
+        title: e.modalidade,
+        time: toRangeTime(e.horario_inicio, e.horario_fim),
+        endTime: stripSeconds(e.horario_fim),
+        kcal: e.calorias_gastas ?? undefined,
+        done: e.concluido,
+      });
+    }
+    const mealMap: Record<string, MealKey> = {
+      cafe: "breakfast",
+      almoco: "lunch",
+      lanche: "snack",
+      jantar: "dinner",
+    };
+    for (const f of refeicoes.data ?? []) {
+      dEnsure(f.data).food.push({
+        id: f.id,
+        meal: mealMap[f.tipo] ?? "snack",
+        name: f.alimento,
+        kcal: f.calorias,
+      });
+    }
+    for (const g of gastos.data ?? []) {
+      dEnsure(g.data).expenses.push({
+        id: g.id,
+        desc: g.descricao,
+        amount: Number(g.valor),
+        category: (g.categoria as ExpenseCategory) ?? "Outros",
+      });
+    }
+    for (const a of agua.data ?? []) {
+      dEnsure(a.data).water = Number(a.litros);
+    }
+    for (const l of leitura.data ?? []) {
+      dEnsure(l.data).reading.pages = l.paginas_lidas ?? 0;
+    }
+  } catch (err) {
+    console.error("hydrate error", err);
+    toast.error("Erro ao carregar seus dados");
+  }
+
+  db = nextDb;
+  settings = nextSettings;
+  hydrated = true;
   emit();
 }
 
+// ============================================================================
+// AUTH LIFECYCLE
+// ============================================================================
+
+if (typeof window !== "undefined") {
+  supabase.auth.getSession().then(({ data }) => {
+    const u = data.session?.user;
+    if (u) {
+      currentUserId = u.id;
+      hydrate(u.id);
+    } else {
+      hydrated = false;
+      emit();
+    }
+  });
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    const u = session?.user ?? null;
+    if (event === "SIGNED_OUT" || !u) {
+      currentUserId = null;
+      hydrated = false;
+      db = { days: {}, recurring: [], recurringExercises: [] };
+      settings = defaultSettings;
+      emit();
+      return;
+    }
+    if (u.id !== currentUserId) {
+      currentUserId = u.id;
+      hydrated = false;
+      db = { days: {}, recurring: [], recurringExercises: [] };
+      emit();
+      hydrate(u.id);
+    }
+  });
+}
+
+// ============================================================================
+// PERSIST HELPERS
+// ============================================================================
+
+function uid(): string | null {
+  return currentUserId;
+}
+
+function toastErr(context: string, err: unknown) {
+  console.error(context, err);
+  const m = err instanceof Error ? err.message : String(err);
+  toast.error(`${context}: ${m}`);
+}
+
+function mutateLocal(fn: () => void) {
+  fn();
+  emit();
+}
+
+// upsert helper for day-scoped scalar tables (agua, leitura)
+async function upsertAgua(key: string, litros: number) {
+  const u = uid();
+  if (!u) return;
+  const { error } = await supabase
+    .from("agua")
+    .upsert({ user_id: u, data: key, litros }, { onConflict: "user_id,data" });
+  if (error) toastErr("Água", error);
+}
+async function upsertLeitura(key: string, paginas: number) {
+  const u = uid();
+  if (!u) return;
+  const { error } = await supabase
+    .from("leitura")
+    .upsert(
+      { user_id: u, data: key, paginas_lidas: paginas },
+      { onConflict: "user_id,data" },
+    );
+  if (error) toastErr("Leitura", error);
+}
+
+async function persistCurrentBook(book: Settings["currentBook"]) {
+  const u = uid();
+  if (!u) return;
+  const { error } = await supabase
+    .from("configuracoes")
+    .upsert({ user_id: u, current_book: book } as unknown as Database["public"]["Tables"]["configuracoes"]["Insert"]);
+  if (error) toastErr("Configurações", error);
+}
+
+// ============================================================================
+// ACTIONS
+// ============================================================================
+
 export const actions = {
+  // ---------- Tasks ----------
   addTask(key: string, t: Omit<Task, "id" | "done">) {
-    mutateDay(key, (d) => {
-      d.tasks.push({ ...t, id: crypto.randomUUID(), done: false });
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    mutateLocal(() => {
+      ensureDay(key).tasks.push({ ...t, id, done: false });
     });
+    supabase
+      .from("tarefas")
+      .insert({
+        id,
+        user_id: u,
+        titulo: t.title,
+        tipo: t.kind === "work" ? "trabalho" : "pessoal",
+        horario: normalizeTime(t.time),
+        duracao_min: t.duration ?? null,
+        prioridade: t.priority,
+        data: key,
+      })
+      .then(({ error }) => error && toastErr("Adicionar tarefa", error));
   },
   toggleTask(key: string, id: string) {
-    mutateDay(key, (d) => {
-      const t = d.tasks.find((x) => x.id === id);
-      if (t) t.done = !t.done;
+    const day = ensureDay(key);
+    const task = day.tasks.find((x) => x.id === id);
+    if (!task) return;
+    const next = !task.done;
+    mutateLocal(() => {
+      task.done = next;
     });
+    supabase
+      .from("tarefas")
+      .update({ concluida: next })
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Tarefa", error));
   },
   removeTask(key: string, id: string) {
-    mutateDay(key, (d) => {
+    mutateLocal(() => {
+      const d = ensureDay(key);
       d.tasks = d.tasks.filter((x) => x.id !== id);
     });
+    supabase
+      .from("tarefas")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover tarefa", error));
   },
   updateTask(key: string, id: string, patch: Partial<Omit<Task, "id">>) {
-    mutateDay(key, (d) => {
-      const t = d.tasks.find((x) => x.id === id);
-      if (t) Object.assign(t, patch);
-    });
+    const day = ensureDay(key);
+    const task = day.tasks.find((x) => x.id === id);
+    if (!task) return;
+    mutateLocal(() => Object.assign(task, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.titulo = patch.title;
+    if (patch.time !== undefined) dbPatch.horario = normalizeTime(patch.time);
+    if (patch.duration !== undefined) dbPatch.duracao_min = patch.duration ?? null;
+    if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
+    if (patch.done !== undefined) dbPatch.concluida = patch.done;
+    if (patch.kind !== undefined) dbPatch.tipo = patch.kind === "work" ? "trabalho" : "pessoal";
+    if (Object.keys(dbPatch).length === 0) return;
+    supabase
+      .from("tarefas")
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar tarefa", error));
   },
-  updateRecurring(id: string, patch: Partial<Omit<RecurringTask, "id">>) {
-    ensureInit();
-    const r = db.recurring.find((x) => x.id === id);
-    if (r) {
-      Object.assign(r, patch);
-      persist();
-      emit();
-    }
-  },
-  updateExercise(key: string, id: string, patch: Partial<Omit<Exercise, "id">>) {
-    mutateDay(key, (d) => {
-      const e = d.exercises.find((x) => x.id === id);
-      if (e) Object.assign(e, patch);
-    });
-  },
-  updateRecurringExercise(id: string, patch: Partial<Omit<RecurringExercise, "id">>) {
-    ensureInit();
-    const r = db.recurringExercises.find((x) => x.id === id);
-    if (r) {
-      Object.assign(r, patch);
-      persist();
-      emit();
-    }
-  },
-  addExercise(key: string, e: Omit<Exercise, "id" | "done">) {
-    mutateDay(key, (d) => {
-      d.exercises.push({ ...e, id: crypto.randomUUID(), done: false });
-    });
-  },
-  toggleExercise(key: string, id: string) {
-    mutateDay(key, (d) => {
-      const e = d.exercises.find((x) => x.id === id);
-      if (e) e.done = !e.done;
-    });
-  },
-  removeExercise(key: string, id: string) {
-    mutateDay(key, (d) => {
-      d.exercises = d.exercises.filter((x) => x.id !== id);
-    });
-  },
-  addFood(key: string, f: Omit<FoodItem, "id">) {
-    mutateDay(key, (d) => {
-      d.food.push({ ...f, id: crypto.randomUUID() });
-    });
-  },
-  removeFood(key: string, id: string) {
-    mutateDay(key, (d) => {
-      d.food = d.food.filter((x) => x.id !== id);
-    });
-  },
-  addExpense(key: string, e: Omit<Expense, "id">) {
-    mutateDay(key, (d) => {
-      d.expenses.push({ ...e, id: crypto.randomUUID() });
-    });
-  },
-  removeExpense(key: string, id: string) {
-    mutateDay(key, (d) => {
-      d.expenses = d.expenses.filter((x) => x.id !== id);
-    });
-  },
-  setPages(key: string, pages: number) {
-    let delta = 0;
-    mutateDay(key, (d) => {
-      const newP = Math.max(0, pages);
-      delta = newP - d.reading.pages;
-      d.reading.pages = newP;
-    });
-    if (delta !== 0) {
-      const book = settings.currentBook;
-      const nextPage = Math.max(0, Math.min(book.total, book.page + delta));
-      settings = { ...settings, currentBook: { ...book, page: nextPage } };
-      persistSettings();
-      emit();
-    }
-  },
-  setWater(key: string, liters: number) {
-    mutateDay(key, (d) => {
-      d.water = Math.max(0, Math.round(liters * 100) / 100);
-    });
-  },
-  updateSettings(patch: Partial<Settings>) {
-    ensureInit();
-    settings = { ...settings, ...patch };
-    persistSettings();
-    emit();
-  },
+
+  // ---------- Recurring tasks ----------
   addRecurring(r: Omit<RecurringTask, "id">) {
-    ensureInit();
-    db.recurring.push({ ...r, id: crypto.randomUUID() });
-    persist();
-    emit();
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const rec: RecurringTask = { ...r, id };
+    mutateLocal(() => {
+      db.recurring.push(rec);
+    });
+    supabase
+      .from("tarefas_recorrentes")
+      .insert({
+        id,
+        user_id: u,
+        titulo: r.title,
+        tipo: r.kind === "work" ? "trabalho" : "pessoal",
+        horario: normalizeTime(r.time),
+        duracao_min: r.duration ?? null,
+        prioridade: r.priority,
+        frequencia: r.frequency,
+        data_inicio: r.startDate,
+        data_fim: r.endDate ?? null,
+      })
+      .then(({ error }) => error && toastErr("Recorrência", error));
   },
   removeRecurring(id: string) {
-    ensureInit();
-    db.recurring = db.recurring.filter((r) => r.id !== id);
-    persist();
-    emit();
+    mutateLocal(() => {
+      db.recurring = db.recurring.filter((r) => r.id !== id);
+      for (const d of Object.values(db.days)) {
+        d.recurringDone = d.recurringDone.filter((x) => x !== id);
+        d.recurringSkipped = d.recurringSkipped.filter((x) => x !== id);
+      }
+    });
+    supabase
+      .from("tarefas_recorrentes")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover recorrência", error));
+  },
+  updateRecurring(id: string, patch: Partial<Omit<RecurringTask, "id">>) {
+    const r = db.recurring.find((x) => x.id === id);
+    if (!r) return;
+    mutateLocal(() => Object.assign(r, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.titulo = patch.title;
+    if (patch.time !== undefined) dbPatch.horario = normalizeTime(patch.time);
+    if (patch.duration !== undefined) dbPatch.duracao_min = patch.duration ?? null;
+    if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
+    if (patch.kind !== undefined) dbPatch.tipo = patch.kind === "work" ? "trabalho" : "pessoal";
+    if (patch.frequency !== undefined) dbPatch.frequencia = patch.frequency;
+    if (patch.startDate !== undefined) dbPatch.data_inicio = patch.startDate;
+    if (patch.endDate !== undefined) dbPatch.data_fim = patch.endDate ?? null;
+    if (Object.keys(dbPatch).length === 0) return;
+    supabase
+      .from("tarefas_recorrentes")
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar recorrência", error));
   },
   toggleRecurringDone(key: string, recId: string) {
-    mutateDay(key, (d) => {
-      if (!d.recurringDone) d.recurringDone = [];
-      const i = d.recurringDone.indexOf(recId);
-      if (i >= 0) d.recurringDone.splice(i, 1);
-      else d.recurringDone.push(recId);
+    const day = ensureDay(key);
+    const currentlyDone = day.recurringDone.includes(recId);
+    mutateLocal(() => {
+      if (currentlyDone) {
+        day.recurringDone = day.recurringDone.filter((x) => x !== recId);
+      } else {
+        day.recurringDone.push(recId);
+      }
     });
+    // Build new done_dates array from all days
+    const doneDates = Object.entries(db.days)
+      .filter(([, d]) => d.recurringDone.includes(recId))
+      .map(([k]) => k);
+    supabase
+      .from("tarefas_recorrentes")
+      .update({ done_dates: doneDates })
+      .eq("id", recId)
+      .then(({ error }) => error && toastErr("Recorrência", error));
   },
   skipRecurringForDay(key: string, recId: string) {
-    mutateDay(key, (d) => {
-      if (!d.recurringSkipped) d.recurringSkipped = [];
-      if (!d.recurringSkipped.includes(recId)) d.recurringSkipped.push(recId);
-      if (d.recurringDone)
-        d.recurringDone = d.recurringDone.filter((id) => id !== recId);
+    const day = ensureDay(key);
+    mutateLocal(() => {
+      if (!day.recurringSkipped.includes(recId)) day.recurringSkipped.push(recId);
+      day.recurringDone = day.recurringDone.filter((x) => x !== recId);
     });
+    const skipped = Object.entries(db.days)
+      .filter(([, d]) => d.recurringSkipped.includes(recId))
+      .map(([k]) => k);
+    const done = Object.entries(db.days)
+      .filter(([, d]) => d.recurringDone.includes(recId))
+      .map(([k]) => k);
+    supabase
+      .from("tarefas_recorrentes")
+      .update({ skipped_dates: skipped, done_dates: done })
+      .eq("id", recId)
+      .then(({ error }) => error && toastErr("Recorrência", error));
   },
+
+  // ---------- Exercises ----------
+  addExercise(key: string, e: Omit<Exercise, "id" | "done">) {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const parsed = parseRangeTime(e.time);
+    mutateLocal(() => {
+      ensureDay(key).exercises.push({ ...e, id, done: false });
+    });
+    supabase
+      .from("treinos")
+      .insert({
+        id,
+        user_id: u,
+        modalidade: e.title,
+        calorias_gastas: e.kcal ?? null,
+        horario_inicio: parsed.inicio,
+        horario_fim: parsed.fim,
+        data: key,
+      })
+      .then(({ error }) => error && toastErr("Adicionar treino", error));
+  },
+  toggleExercise(key: string, id: string) {
+    const day = ensureDay(key);
+    const ex = day.exercises.find((x) => x.id === id);
+    if (!ex) return;
+    const next = !ex.done;
+    mutateLocal(() => {
+      ex.done = next;
+    });
+    supabase
+      .from("treinos")
+      .update({ concluido: next })
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Treino", error));
+  },
+  removeExercise(key: string, id: string) {
+    mutateLocal(() => {
+      const d = ensureDay(key);
+      d.exercises = d.exercises.filter((x) => x.id !== id);
+    });
+    supabase
+      .from("treinos")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover treino", error));
+  },
+  updateExercise(key: string, id: string, patch: Partial<Omit<Exercise, "id">>) {
+    const day = ensureDay(key);
+    const ex = day.exercises.find((x) => x.id === id);
+    if (!ex) return;
+    mutateLocal(() => Object.assign(ex, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.modalidade = patch.title;
+    if (patch.kcal !== undefined) dbPatch.calorias_gastas = patch.kcal ?? null;
+    if (patch.done !== undefined) dbPatch.concluido = patch.done;
+    if (patch.time !== undefined) {
+      const parsed = parseRangeTime(patch.time);
+      dbPatch.horario_inicio = parsed.inicio;
+      dbPatch.horario_fim = parsed.fim;
+    }
+    if (Object.keys(dbPatch).length === 0) return;
+    supabase
+      .from("treinos")
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar treino", error));
+  },
+
+  // ---------- Recurring exercises ----------
   addRecurringExercise(r: Omit<RecurringExercise, "id">) {
-    ensureInit();
-    db.recurringExercises.push({ ...r, id: crypto.randomUUID() });
-    persist();
-    emit();
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const parsed = parseRangeTime(r.time);
+    const rec: RecurringExercise = { ...r, id };
+    mutateLocal(() => {
+      db.recurringExercises.push(rec);
+    });
+    supabase
+      .from("treinos_recorrentes")
+      .insert({
+        id,
+        user_id: u,
+        modalidade: r.title,
+        calorias_gastas: r.kcal ?? null,
+        horario_inicio: parsed.inicio,
+        horario_fim: parsed.fim,
+        frequencia: r.frequency,
+        data_inicio: r.startDate,
+        data_fim: r.endDate ?? null,
+      })
+      .then(({ error }) => error && toastErr("Recorrência treino", error));
   },
   removeRecurringExercise(id: string) {
-    ensureInit();
-    db.recurringExercises = db.recurringExercises.filter((r) => r.id !== id);
-    persist();
-    emit();
+    mutateLocal(() => {
+      db.recurringExercises = db.recurringExercises.filter((r) => r.id !== id);
+      for (const d of Object.values(db.days)) {
+        d.recurringExerciseDone = d.recurringExerciseDone.filter((x) => x !== id);
+        d.recurringExerciseSkipped = d.recurringExerciseSkipped.filter((x) => x !== id);
+      }
+    });
+    supabase
+      .from("treinos_recorrentes")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover recorrência", error));
+  },
+  updateRecurringExercise(id: string, patch: Partial<Omit<RecurringExercise, "id">>) {
+    const r = db.recurringExercises.find((x) => x.id === id);
+    if (!r) return;
+    mutateLocal(() => Object.assign(r, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.modalidade = patch.title;
+    if (patch.kcal !== undefined) dbPatch.calorias_gastas = patch.kcal ?? null;
+    if (patch.time !== undefined) {
+      const parsed = parseRangeTime(patch.time);
+      dbPatch.horario_inicio = parsed.inicio;
+      dbPatch.horario_fim = parsed.fim;
+    }
+    if (patch.frequency !== undefined) dbPatch.frequencia = patch.frequency;
+    if (patch.startDate !== undefined) dbPatch.data_inicio = patch.startDate;
+    if (patch.endDate !== undefined) dbPatch.data_fim = patch.endDate ?? null;
+    if (Object.keys(dbPatch).length === 0) return;
+    supabase
+      .from("treinos_recorrentes")
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar recorrência", error));
   },
   toggleRecurringExerciseDone(key: string, recId: string) {
-    mutateDay(key, (d) => {
-      if (!d.recurringExerciseDone) d.recurringExerciseDone = [];
-      const i = d.recurringExerciseDone.indexOf(recId);
-      if (i >= 0) d.recurringExerciseDone.splice(i, 1);
-      else d.recurringExerciseDone.push(recId);
+    const day = ensureDay(key);
+    const done = day.recurringExerciseDone.includes(recId);
+    mutateLocal(() => {
+      if (done) {
+        day.recurringExerciseDone = day.recurringExerciseDone.filter((x) => x !== recId);
+      } else {
+        day.recurringExerciseDone.push(recId);
+      }
     });
+    const dates = Object.entries(db.days)
+      .filter(([, d]) => d.recurringExerciseDone.includes(recId))
+      .map(([k]) => k);
+    supabase
+      .from("treinos_recorrentes")
+      .update({ done_dates: dates })
+      .eq("id", recId)
+      .then(({ error }) => error && toastErr("Recorrência", error));
   },
   skipRecurringExerciseForDay(key: string, recId: string) {
-    mutateDay(key, (d) => {
-      if (!d.recurringExerciseSkipped) d.recurringExerciseSkipped = [];
-      if (!d.recurringExerciseSkipped.includes(recId))
-        d.recurringExerciseSkipped.push(recId);
-      if (d.recurringExerciseDone)
-        d.recurringExerciseDone = d.recurringExerciseDone.filter(
-          (id) => id !== recId,
-        );
+    const day = ensureDay(key);
+    mutateLocal(() => {
+      if (!day.recurringExerciseSkipped.includes(recId))
+        day.recurringExerciseSkipped.push(recId);
+      day.recurringExerciseDone = day.recurringExerciseDone.filter((x) => x !== recId);
     });
+    const skipped = Object.entries(db.days)
+      .filter(([, d]) => d.recurringExerciseSkipped.includes(recId))
+      .map(([k]) => k);
+    const done = Object.entries(db.days)
+      .filter(([, d]) => d.recurringExerciseDone.includes(recId))
+      .map(([k]) => k);
+    supabase
+      .from("treinos_recorrentes")
+      .update({ skipped_dates: skipped, done_dates: done })
+      .eq("id", recId)
+      .then(({ error }) => error && toastErr("Recorrência", error));
+  },
+
+  // ---------- Food ----------
+  addFood(key: string, f: Omit<FoodItem, "id">) {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const mealMap: Record<MealKey, string> = {
+      breakfast: "cafe",
+      lunch: "almoco",
+      snack: "lanche",
+      dinner: "jantar",
+    };
+    mutateLocal(() => {
+      ensureDay(key).food.push({ ...f, id });
+    });
+    supabase
+      .from("refeicoes")
+      .insert({
+        id,
+        user_id: u,
+        tipo: mealMap[f.meal],
+        alimento: f.name,
+        calorias: f.kcal,
+        data: key,
+      })
+      .then(({ error }) => error && toastErr("Adicionar refeição", error));
+  },
+  removeFood(key: string, id: string) {
+    mutateLocal(() => {
+      const d = ensureDay(key);
+      d.food = d.food.filter((x) => x.id !== id);
+    });
+    supabase
+      .from("refeicoes")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover refeição", error));
+  },
+
+  // ---------- Expenses ----------
+  addExpense(key: string, e: Omit<Expense, "id">) {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    mutateLocal(() => {
+      ensureDay(key).expenses.push({ ...e, id });
+    });
+    supabase
+      .from("gastos")
+      .insert({
+        id,
+        user_id: u,
+        descricao: e.desc,
+        valor: e.amount,
+        categoria: e.category,
+        data: key,
+      })
+      .then(({ error }) => error && toastErr("Adicionar gasto", error));
+  },
+  removeExpense(key: string, id: string) {
+    mutateLocal(() => {
+      const d = ensureDay(key);
+      d.expenses = d.expenses.filter((x) => x.id !== id);
+    });
+    supabase
+      .from("gastos")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover gasto", error));
+  },
+
+  // ---------- Reading + book ----------
+  setPages(key: string, pages: number) {
+    const day = ensureDay(key);
+    const prev = day.reading.pages;
+    const newP = Math.max(0, pages);
+    const delta = newP - prev;
+    const book = settings.currentBook;
+    const nextPage = Math.max(0, Math.min(book.total, book.page + delta));
+    mutateLocal(() => {
+      day.reading.pages = newP;
+      settings = { ...settings, currentBook: { ...book, page: nextPage } };
+    });
+    upsertLeitura(key, newP);
+    if (delta !== 0) persistCurrentBook({ ...book, page: nextPage });
+  },
+
+  // ---------- Water ----------
+  setWater(key: string, liters: number) {
+    const clamp = Math.max(0, Math.round(liters * 100) / 100);
+    mutateLocal(() => {
+      ensureDay(key).water = clamp;
+    });
+    upsertAgua(key, clamp);
+  },
+
+  // ---------- Settings ----------
+  updateSettings(patch: Partial<Settings>) {
+    const u = uid();
+    if (!u) return;
+
+    const prev = settings;
+    const next = { ...settings, ...patch };
+    mutateLocal(() => {
+      settings = next;
+    });
+
+    // income/saved -> financas_mes (current month)
+    if (patch.income !== undefined || patch.saved !== undefined) {
+      const { mes, ano } = currentMonthYear();
+      supabase
+        .from("financas_mes")
+        .upsert(
+          { user_id: u, mes, ano, salario: next.income, guardado: next.saved },
+          { onConflict: "user_id,mes,ano" },
+        )
+        .then(({ error }) => error && toastErr("Finanças mês", error));
+    }
+
+    // fixedExpenses -> gastos_fixos diff
+    if (patch.fixedExpenses) {
+      const prevIds = new Set(prev.fixedExpenses.map((f) => f.id));
+      const nextIds = new Set(patch.fixedExpenses.map((f) => f.id));
+      const added = patch.fixedExpenses.filter((f) => !prevIds.has(f.id));
+      const removed = prev.fixedExpenses.filter((f) => !nextIds.has(f.id));
+      if (added.length > 0) {
+        supabase
+          .from("gastos_fixos")
+          .insert(
+            added.map((f) => ({
+              id: f.id,
+              user_id: u,
+              descricao: f.desc,
+              valor: f.amount,
+              categoria: f.category ?? null,
+            })),
+          )
+          .then(({ error }) => error && toastErr("Gasto fixo", error));
+      }
+      for (const r of removed) {
+        supabase
+          .from("gastos_fixos")
+          .delete()
+          .eq("id", r.id)
+          .then(({ error }) => error && toastErr("Remover gasto fixo", error));
+      }
+    }
+
+    // installments -> compras_parceladas diff
+    if (patch.installments) {
+      const prevIds = new Set(prev.installments.map((f) => f.id));
+      const nextIds = new Set(patch.installments.map((f) => f.id));
+      const added = patch.installments.filter((f) => !prevIds.has(f.id));
+      const removed = prev.installments.filter((f) => !nextIds.has(f.id));
+      if (added.length > 0) {
+        supabase
+          .from("compras_parceladas")
+          .insert(
+            added.map((i) => ({
+              id: i.id,
+              user_id: u,
+              descricao: i.desc,
+              valor_total: i.totalAmount,
+              total_parcelas: i.installments,
+              categoria: i.category ?? null,
+              data_inicio: `${i.startMonth}-01`,
+            })),
+          )
+          .then(({ error }) => error && toastErr("Compra parcelada", error));
+      }
+      for (const r of removed) {
+        supabase
+          .from("compras_parceladas")
+          .delete()
+          .eq("id", r.id)
+          .then(({ error }) => error && toastErr("Remover parcela", error));
+      }
+    }
+
+    // config columns
+    const cfgPatch: Record<string, unknown> = { user_id: u };
+    let touched = false;
+    if (patch.kcalGoal !== undefined) { cfgPatch.meta_calorias = patch.kcalGoal; touched = true; }
+    if (patch.pagesGoal !== undefined) { cfgPatch.meta_paginas = patch.pagesGoal; touched = true; }
+    if (patch.spendMax !== undefined) { cfgPatch.spend_max = patch.spendMax; touched = true; }
+    if (patch.waterGoal !== undefined) { cfgPatch.meta_agua = patch.waterGoal; touched = true; }
+    if (patch.readingTime !== undefined) { cfgPatch.reading_time = patch.readingTime; touched = true; }
+    if (patch.studyTime !== undefined) { cfgPatch.study_time = patch.studyTime; touched = true; }
+    if (patch.workTime !== undefined) { cfgPatch.work_time = patch.workTime; touched = true; }
+    if (patch.workTimes !== undefined) { cfgPatch.work_times = patch.workTimes; touched = true; }
+    if (patch.currentBook !== undefined) { cfgPatch.current_book = patch.currentBook; touched = true; }
+    if (touched) {
+      supabase
+        .from("configuracoes")
+        .upsert(cfgPatch as Database["public"]["Tables"]["configuracoes"]["Insert"])
+        .then(({ error }) => error && toastErr("Configurações", error));
+    }
   },
 };
 
+// ============================================================================
+// SELECTORS / HOOKS
+// ============================================================================
+
 const EMPTY_RECURRING: RecurringTask[] = [];
 const EMPTY_RECURRING_EX: RecurringExercise[] = [];
+const EMPTY_DAYS: Record<string, DayData> = {};
+
+export function getDay(key: string): DayData {
+  return db.days[key] ?? EMPTY_DAY;
+}
+
+export function useDay(key: string): DayData {
+  return useSyncExternalStore(
+    subscribe,
+    () => db.days[key] ?? EMPTY_DAY,
+    () => EMPTY_DAY,
+  );
+}
+
+export function useAllDays(): Record<string, DayData> {
+  return useSyncExternalStore(
+    subscribe,
+    () => db.days,
+    () => EMPTY_DAYS,
+  );
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(
+    subscribe,
+    () => settings,
+    () => defaultSettings,
+  );
+}
 
 export function useRecurring(): RecurringTask[] {
   return useSyncExternalStore(
     subscribe,
-    () => {
-      ensureInit();
-      return db.recurring;
-    },
+    () => db.recurring,
     () => EMPTY_RECURRING,
   );
 }
@@ -439,13 +1106,34 @@ export function useRecurring(): RecurringTask[] {
 export function useRecurringExercises(): RecurringExercise[] {
   return useSyncExternalStore(
     subscribe,
-    () => {
-      ensureInit();
-      return db.recurringExercises;
-    },
+    () => db.recurringExercises,
     () => EMPTY_RECURRING_EX,
   );
 }
+
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => hydrated,
+    () => false,
+  );
+}
+
+export function useToday(): string {
+  const [key, setKey] = useState(() => todayKey());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const k = todayKey();
+      setKey((prev) => (prev !== k ? k : prev));
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return key;
+}
+
+// ============================================================================
+// RECURRING EXPANSION
+// ============================================================================
 
 function parseDateKey(key: string): Date {
   return new Date(key + "T00:00:00");
@@ -460,7 +1148,7 @@ interface RecurrenceLike {
 export function recurringAppliesOn(r: RecurrenceLike, dateKey: string): boolean {
   if (dateKey < r.startDate) return false;
   if (r.endDate && dateKey > r.endDate) return false;
-  const dow = parseDateKey(dateKey).getDay(); // 0=dom .. 6=sáb
+  const dow = parseDateKey(dateKey).getDay();
   switch (r.frequency) {
     case "daily":
       return true;
@@ -511,52 +1199,9 @@ export function expandRecurringExercisesForDay(
     }));
 }
 
-const EMPTY_DAYS: Record<string, DayData> = {};
-
-export function useDay(key: string): DayData {
-  return useSyncExternalStore(
-    subscribe,
-    () => {
-      ensureInit();
-      return db.days[key] ?? EMPTY_DAY;
-    },
-    () => EMPTY_DAY,
-  );
-}
-
-export function useAllDays(): Record<string, DayData> {
-  return useSyncExternalStore(
-    subscribe,
-    () => {
-      ensureInit();
-      return db.days;
-    },
-    () => EMPTY_DAYS,
-  );
-}
-
-export function useSettings(): Settings {
-  return useSyncExternalStore(
-    subscribe,
-    () => {
-      ensureInit();
-      return settings;
-    },
-    () => defaultSettings,
-  );
-}
-
-export function useToday(): string {
-  const [key, setKey] = useState(() => todayKey());
-  useEffect(() => {
-    const id = setInterval(() => {
-      const k = todayKey();
-      setKey((prev) => (prev !== k ? k : prev));
-    }, 60_000);
-    return () => clearInterval(id);
-  }, []);
-  return key;
-}
+// ============================================================================
+// SUMMARY
+// ============================================================================
 
 export function summarize(d: DayData) {
   return {
