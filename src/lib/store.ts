@@ -588,7 +588,7 @@ export const actions = {
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas")
-      .update(dbPatch)
+      .update(dbPatch as never)
       .eq("id", id)
       .then(({ error }) => error && toastErr("Atualizar tarefa", error));
   },
@@ -648,7 +648,7 @@ export const actions = {
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas_recorrentes")
-      .update(dbPatch)
+      .update(dbPatch as never)
       .eq("id", id)
       .then(({ error }) => error && toastErr("Atualizar recorrência", error));
   },
@@ -755,7 +755,7 @@ export const actions = {
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("treinos")
-      .update(dbPatch)
+      .update(dbPatch as never)
       .eq("id", id)
       .then(({ error }) => error && toastErr("Atualizar treino", error));
   },
@@ -817,7 +817,7 @@ export const actions = {
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("treinos_recorrentes")
-      .update(dbPatch)
+      .update(dbPatch as never)
       .eq("id", id)
       .then(({ error }) => error && toastErr("Atualizar recorrência", error));
   },
