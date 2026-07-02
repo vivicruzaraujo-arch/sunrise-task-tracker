@@ -14,7 +14,429 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      agua: {
+        Row: {
+          created_at: string
+          data: string
+          id: string
+          litros: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          data: string
+          id?: string
+          litros?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          id?: string
+          litros?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      compras_parceladas: {
+        Row: {
+          categoria: string | null
+          created_at: string
+          data_inicio: string
+          descricao: string
+          id: string
+          total_parcelas: number
+          user_id: string
+          valor_total: number
+        }
+        Insert: {
+          categoria?: string | null
+          created_at?: string
+          data_inicio: string
+          descricao: string
+          id?: string
+          total_parcelas: number
+          user_id: string
+          valor_total: number
+        }
+        Update: {
+          categoria?: string | null
+          created_at?: string
+          data_inicio?: string
+          descricao?: string
+          id?: string
+          total_parcelas?: number
+          user_id?: string
+          valor_total?: number
+        }
+        Relationships: []
+      }
+      configuracoes: {
+        Row: {
+          basal: number
+          created_at: string
+          current_book: Json
+          meta_agua: number
+          meta_calorias: number
+          meta_paginas: number
+          neat: number
+          nome: string | null
+          reading_time: string
+          spend_max: number
+          study_time: string
+          updated_at: string
+          user_id: string
+          work_time: string
+          work_times: Json
+        }
+        Insert: {
+          basal?: number
+          created_at?: string
+          current_book?: Json
+          meta_agua?: number
+          meta_calorias?: number
+          meta_paginas?: number
+          neat?: number
+          nome?: string | null
+          reading_time?: string
+          spend_max?: number
+          study_time?: string
+          updated_at?: string
+          user_id: string
+          work_time?: string
+          work_times?: Json
+        }
+        Update: {
+          basal?: number
+          created_at?: string
+          current_book?: Json
+          meta_agua?: number
+          meta_calorias?: number
+          meta_paginas?: number
+          neat?: number
+          nome?: string | null
+          reading_time?: string
+          spend_max?: number
+          study_time?: string
+          updated_at?: string
+          user_id?: string
+          work_time?: string
+          work_times?: Json
+        }
+        Relationships: []
+      }
+      financas_mes: {
+        Row: {
+          ano: number
+          created_at: string
+          guardado: number
+          id: string
+          mes: number
+          salario: number
+          user_id: string
+        }
+        Insert: {
+          ano: number
+          created_at?: string
+          guardado?: number
+          id?: string
+          mes: number
+          salario?: number
+          user_id: string
+        }
+        Update: {
+          ano?: number
+          created_at?: string
+          guardado?: number
+          id?: string
+          mes?: number
+          salario?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gastos: {
+        Row: {
+          categoria: string | null
+          created_at: string
+          data: string
+          descricao: string
+          id: string
+          user_id: string
+          valor: number
+        }
+        Insert: {
+          categoria?: string | null
+          created_at?: string
+          data: string
+          descricao: string
+          id?: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          categoria?: string | null
+          created_at?: string
+          data?: string
+          descricao?: string
+          id?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: []
+      }
+      gastos_fixos: {
+        Row: {
+          categoria: string | null
+          created_at: string
+          descricao: string
+          id: string
+          user_id: string
+          valor: number
+        }
+        Insert: {
+          categoria?: string | null
+          created_at?: string
+          descricao: string
+          id?: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          categoria?: string | null
+          created_at?: string
+          descricao?: string
+          id?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: []
+      }
+      leitura: {
+        Row: {
+          created_at: string
+          data: string
+          id: string
+          paginas_lidas: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          data: string
+          id?: string
+          paginas_lidas?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          id?: string
+          paginas_lidas?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      refeicoes: {
+        Row: {
+          alimento: string
+          calorias: number
+          created_at: string
+          data: string
+          id: string
+          tipo: string
+          user_id: string
+        }
+        Insert: {
+          alimento: string
+          calorias?: number
+          created_at?: string
+          data: string
+          id?: string
+          tipo: string
+          user_id: string
+        }
+        Update: {
+          alimento?: string
+          calorias?: number
+          created_at?: string
+          data?: string
+          id?: string
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tarefas: {
+        Row: {
+          concluida: boolean
+          created_at: string
+          data: string
+          duracao_min: number | null
+          horario: string | null
+          id: string
+          prioridade: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          concluida?: boolean
+          created_at?: string
+          data: string
+          duracao_min?: number | null
+          horario?: string | null
+          id?: string
+          prioridade?: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          concluida?: boolean
+          created_at?: string
+          data?: string
+          duracao_min?: number | null
+          horario?: string | null
+          id?: string
+          prioridade?: string
+          tipo?: string
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tarefas_recorrentes: {
+        Row: {
+          created_at: string
+          data_fim: string | null
+          data_inicio: string
+          done_dates: string[]
+          duracao_min: number | null
+          frequencia: string
+          horario: string | null
+          id: string
+          prioridade: string
+          skipped_dates: string[]
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          data_fim?: string | null
+          data_inicio: string
+          done_dates?: string[]
+          duracao_min?: number | null
+          frequencia: string
+          horario?: string | null
+          id?: string
+          prioridade?: string
+          skipped_dates?: string[]
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          data_fim?: string | null
+          data_inicio?: string
+          done_dates?: string[]
+          duracao_min?: number | null
+          frequencia?: string
+          horario?: string | null
+          id?: string
+          prioridade?: string
+          skipped_dates?: string[]
+          tipo?: string
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      treinos: {
+        Row: {
+          calorias_gastas: number | null
+          concluido: boolean
+          created_at: string
+          data: string
+          fixar_horario: boolean
+          horario_fim: string | null
+          horario_inicio: string | null
+          id: string
+          modalidade: string
+          user_id: string
+        }
+        Insert: {
+          calorias_gastas?: number | null
+          concluido?: boolean
+          created_at?: string
+          data: string
+          fixar_horario?: boolean
+          horario_fim?: string | null
+          horario_inicio?: string | null
+          id?: string
+          modalidade: string
+          user_id: string
+        }
+        Update: {
+          calorias_gastas?: number | null
+          concluido?: boolean
+          created_at?: string
+          data?: string
+          fixar_horario?: boolean
+          horario_fim?: string | null
+          horario_inicio?: string | null
+          id?: string
+          modalidade?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      treinos_recorrentes: {
+        Row: {
+          calorias_gastas: number | null
+          created_at: string
+          data_fim: string | null
+          data_inicio: string
+          done_dates: string[]
+          frequencia: string
+          horario_fim: string | null
+          horario_inicio: string | null
+          id: string
+          modalidade: string
+          skipped_dates: string[]
+          user_id: string
+        }
+        Insert: {
+          calorias_gastas?: number | null
+          created_at?: string
+          data_fim?: string | null
+          data_inicio: string
+          done_dates?: string[]
+          frequencia: string
+          horario_fim?: string | null
+          horario_inicio?: string | null
+          id?: string
+          modalidade: string
+          skipped_dates?: string[]
+          user_id: string
+        }
+        Update: {
+          calorias_gastas?: number | null
+          created_at?: string
+          data_fim?: string | null
+          data_inicio?: string
+          done_dates?: string[]
+          frequencia?: string
+          horario_fim?: string | null
+          horario_inicio?: string | null
+          id?: string
+          modalidade?: string
+          skipped_dates?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
