@@ -1,0 +1,170 @@
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { Input } from "@/components/ui/input";
+
+export const Route = createFileRoute("/auth")({
+  ssr: false,
+  component: AuthPage,
+  head: () => ({
+    meta: [
+      { title: "Entrar — Rotina" },
+      { name: "description", content: "Faça login ou crie sua conta para acessar o Rotina." },
+    ],
+  }),
+});
+
+function AuthPage() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [signedUp, setSignedUp] = useState(false);
+
+  useEffect(() => {
+    if (!loading && user) {
+      navigate({ to: "/" });
+    }
+  }, [user, loading, navigate]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Bem-vinda de volta!");
+        router.invalidate();
+      } else {
+        const redirectTo =
+          typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { nome },
+            emailRedirectTo: redirectTo,
+          },
+        });
+        if (error) throw error;
+        setSignedUp(true);
+        toast.success("Enviamos um link de confirmação para seu email.");
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Algo deu errado";
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen grid place-items-center bg-background px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <h1 className="font-serif text-3xl">
+            <span className="text-[color:var(--pink)]">Rotina</span>
+            <span className="text-[color:var(--teal-deep)]">.</span>
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1 tracking-wide uppercase">
+            Daily planner
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex gap-1 rounded-lg bg-muted p-1 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setSignedUp(false);
+              }}
+              className={`flex-1 rounded-md py-2 text-sm transition ${
+                mode === "login"
+                  ? "bg-card shadow text-foreground font-medium"
+                  : "text-muted-foreground"
+              }`}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setSignedUp(false);
+              }}
+              className={`flex-1 rounded-md py-2 text-sm transition ${
+                mode === "signup"
+                  ? "bg-card shadow text-foreground font-medium"
+                  : "text-muted-foreground"
+              }`}
+            >
+              Cadastrar
+            </button>
+          </div>
+
+          {signedUp ? (
+            <div className="text-sm text-muted-foreground text-center py-6">
+              <p className="mb-3">
+                Enviamos um link de confirmação para <strong>{email}</strong>.
+              </p>
+              <p>Clique no link para ativar sua conta e depois volte aqui para entrar.</p>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-4">
+              {mode === "signup" && (
+                <div>
+                  <label className="block text-xs font-medium mb-1.5">Nome</label>
+                  <Input
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    required
+                    placeholder="Seu nome"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium mb-1.5">Email</label>
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="voce@exemplo.com"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5">Senha</label>
+                <Input
+                  type="password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-lg bg-[color:var(--pink)] text-white py-2.5 text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
+              >
+                {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
