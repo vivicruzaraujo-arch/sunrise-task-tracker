@@ -43,6 +43,7 @@ function AuthPage() {
         if (error) throw error;
         toast.success("Bem-vinda de volta!");
         router.invalidate();
+        navigate({ to: "/", replace: true });
       } else {
         const redirectTo =
           typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
