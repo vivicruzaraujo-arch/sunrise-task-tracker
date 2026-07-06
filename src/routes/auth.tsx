@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,10 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const isCallbackRoute = useRouterState({
+    select: (s) => s.matches.some((match) => match.fullPath === "/auth/callback"),
+  });
+  const isCallbackPath = typeof window !== "undefined" && window.location.pathname === "/auth/callback";
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const router = useRouter();
@@ -28,10 +32,14 @@ function AuthPage() {
   const [signedUp, setSignedUp] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!isCallbackRoute && !isCallbackPath && !loading && user) {
       navigate({ to: "/" });
     }
-  }, [user, loading, navigate]);
+  }, [isCallbackRoute, isCallbackPath, user, loading, navigate]);
+
+  if (isCallbackRoute || isCallbackPath) {
+    return <Outlet />;
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,7 +55,7 @@ function AuthPage() {
         navigate({ to: "/", replace: true });
       } else {
         const redirectTo =
-          typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+          typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -63,7 +71,9 @@ function AuthPage() {
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : "Algo deu errado";
       const msg = rawMsg.includes("Invalid login credentials")
-        ? "Email ou senha incorretos. Se o cadastro falhou, crie a conta com uma senha mais forte."
+        ? "Email ou senha incorretos, ou o email ainda não foi confirmado. Se acabou de criar a conta, confirme pelo link enviado."
+        : rawMsg.includes("User already registered") || rawMsg.includes("already registered")
+          ? "Esse email já tem uma conta. Confirme o email pelo link enviado ou entre com sua senha."
         : rawMsg.includes("Password is known to be weak")
           ? "Essa senha é muito fraca. Use uma senha mais forte para criar sua conta."
           : rawMsg;
@@ -157,7 +167,7 @@ function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  minLength={6}
+                  minLength={mode === "signup" ? 8 : 6}
                   placeholder="••••••••"
                 />
               </div>
