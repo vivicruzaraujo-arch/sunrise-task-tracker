@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/lib/auth";
+import { setAuthSession, useAuth } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/auth")({
@@ -39,8 +39,9 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        setAuthSession(data.session);
         toast.success("Bem-vinda de volta!");
         router.invalidate();
         navigate({ to: "/", replace: true });
@@ -60,7 +61,12 @@ function AuthPage() {
         toast.success("Enviamos um link de confirmação para seu email.");
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Algo deu errado";
+      const rawMsg = err instanceof Error ? err.message : "Algo deu errado";
+      const msg = rawMsg.includes("Invalid login credentials")
+        ? "Email ou senha incorretos. Se o cadastro falhou, crie a conta com uma senha mais forte."
+        : rawMsg.includes("Password is known to be weak")
+          ? "Essa senha é muito fraca. Use uma senha mais forte para criar sua conta."
+          : rawMsg;
       toast.error(msg);
     } finally {
       setBusy(false);
