@@ -9,29 +9,38 @@ type AuthState = {
 };
 
 let state: AuthState = { session: null, user: null, loading: true };
+const serverSnapshot: AuthState = { session: null, user: null, loading: true };
 const listeners = new Set<() => void>();
 let initialized = false;
+let stateVersion = 0;
 
 function emit() {
   listeners.forEach((l) => l());
+}
+
+export function setAuthSession(session: Session | null) {
+  stateVersion += 1;
+  state = {
+    session,
+    user: session?.user ?? null,
+    loading: false,
+  };
+  emit();
 }
 
 function ensureInit() {
   if (initialized || typeof window === "undefined") return;
   initialized = true;
 
+  const initVersion = stateVersion;
+
   supabase.auth.getSession().then(({ data }) => {
-    state = {
-      session: data.session,
-      user: data.session?.user ?? null,
-      loading: false,
-    };
-    emit();
+    if (initVersion !== stateVersion && !data.session) return;
+    setAuthSession(data.session);
   });
 
   supabase.auth.onAuthStateChange((_event, session) => {
-    state = { session, user: session?.user ?? null, loading: false };
-    emit();
+    setAuthSession(session);
   });
 }
 
@@ -46,7 +55,7 @@ export function useAuth(): AuthState {
       ensureInit();
       return state;
     },
-    () => ({ session: null, user: null, loading: true }),
+    () => serverSnapshot,
   );
 }
 
