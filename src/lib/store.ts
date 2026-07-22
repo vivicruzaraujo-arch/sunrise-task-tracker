@@ -652,6 +652,7 @@ export const actions = {
     if (patch.frequency !== undefined) dbPatch.frequencia = patch.frequency;
     if (patch.startDate !== undefined) dbPatch.data_inicio = patch.startDate;
     if (patch.endDate !== undefined) dbPatch.data_fim = patch.endDate ?? null;
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas_recorrentes")
