@@ -621,7 +621,8 @@ export const actions = {
         frequencia: r.frequency,
         data_inicio: r.startDate,
         data_fim: r.endDate ?? null,
-      })
+        notas: r.notes ?? null,
+      } as never)
       .then(({ error }) => error && toastErr("Recorrência", error));
   },
   removeRecurring(id: string) {
