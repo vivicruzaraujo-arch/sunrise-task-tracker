@@ -330,6 +330,7 @@ async function hydrate(userId: string) {
       duration: r.duracao_min ?? undefined,
       priority: r.prioridade as Priority,
       kind: r.tipo === "trabalho" ? "work" : "personal",
+      notes: (r as { notas?: string | null }).notas ?? undefined,
       frequency: r.frequencia as RecurrenceFrequency,
       startDate: r.data_inicio,
       endDate: r.data_fim ?? undefined,
