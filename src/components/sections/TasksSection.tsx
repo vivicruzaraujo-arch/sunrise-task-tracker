@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Briefcase, User, Repeat, Pencil, Check, X } from "lucide-react";
+import { Plus, Trash2, Briefcase, User, Repeat, Pencil, Check, X, NotebookPen } from "lucide-react";
 import {
   actions,
   type Priority,
