@@ -19,6 +19,7 @@ export interface Task {
   priority: Priority;
   done: boolean;
   kind: TaskKind;
+  notes?: string;
   recurringId?: string;
 }
 export interface RecurringTask {
@@ -28,6 +29,7 @@ export interface RecurringTask {
   duration?: number;
   priority: Priority;
   kind: TaskKind;
+  notes?: string;
   frequency: RecurrenceFrequency;
   startDate: string;
   endDate?: string;
@@ -328,6 +330,7 @@ async function hydrate(userId: string) {
       duration: r.duracao_min ?? undefined,
       priority: r.prioridade as Priority,
       kind: r.tipo === "trabalho" ? "work" : "personal",
+      notes: (r as { notas?: string | null }).notas ?? undefined,
       frequency: r.frequencia as RecurrenceFrequency,
       startDate: r.data_inicio,
       endDate: r.data_fim ?? undefined,
@@ -385,6 +388,7 @@ async function hydrate(userId: string) {
         priority: t.prioridade as Priority,
         done: t.concluida,
         kind: t.tipo === "trabalho" ? "work" : "personal",
+        notes: (t as { notas?: string | null }).notas ?? undefined,
       });
     }
     for (const e of treinos.data ?? []) {
@@ -545,7 +549,8 @@ export const actions = {
         duracao_min: t.duration ?? null,
         prioridade: t.priority,
         data: key,
-      })
+        notas: t.notes ?? null,
+      } as never)
       .then(({ error }) => error && toastErr("Adicionar tarefa", error));
   },
   toggleTask(key: string, id: string) {
@@ -585,6 +590,7 @@ export const actions = {
     if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
     if (patch.done !== undefined) dbPatch.concluida = patch.done;
     if (patch.kind !== undefined) dbPatch.tipo = patch.kind === "work" ? "trabalho" : "pessoal";
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas")
@@ -615,7 +621,8 @@ export const actions = {
         frequencia: r.frequency,
         data_inicio: r.startDate,
         data_fim: r.endDate ?? null,
-      })
+        notas: r.notes ?? null,
+      } as never)
       .then(({ error }) => error && toastErr("Recorrência", error));
   },
   removeRecurring(id: string) {
@@ -645,6 +652,7 @@ export const actions = {
     if (patch.frequency !== undefined) dbPatch.frequencia = patch.frequency;
     if (patch.startDate !== undefined) dbPatch.data_inicio = patch.startDate;
     if (patch.endDate !== undefined) dbPatch.data_fim = patch.endDate ?? null;
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas_recorrentes")
@@ -1175,6 +1183,7 @@ export function expandRecurringForDay(
       duration: r.duration,
       priority: r.priority,
       kind: r.kind,
+      notes: r.notes,
       done: done.includes(r.id),
       recurringId: r.id,
     }));

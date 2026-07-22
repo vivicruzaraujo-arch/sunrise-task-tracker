@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Briefcase, User, Repeat, Pencil, Check, X } from "lucide-react";
+import { Plus, Trash2, Briefcase, User, Repeat, Pencil, Check, X, NotebookPen } from "lucide-react";
 import {
   actions,
   type Priority,
@@ -45,6 +45,10 @@ export function TasksSection({
   const [eTime, setETime] = useState("");
   const [eDuration, setEDuration] = useState("");
   const [ePriority, setEPriority] = useState<Priority>("Média");
+
+  // notes state
+  const [notesOpenId, setNotesOpenId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
 
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? (done / tasks.length) * 100 : 0;
@@ -111,6 +115,25 @@ export function TasksSection({
       actions.updateTask(dateKey, t.id, patch);
     }
     setEditingId(null);
+  }
+
+  function toggleNotes(t: Task) {
+    if (notesOpenId === t.id) {
+      saveNote(t);
+      setNotesOpenId(null);
+      return;
+    }
+    setNotesOpenId(t.id);
+    setNoteDraft(t.notes ?? "");
+  }
+  function saveNote(t: Task) {
+    const value = noteDraft;
+    if ((t.notes ?? "") === value) return;
+    if (t.recurringId) {
+      actions.updateRecurring(t.recurringId, { notes: value });
+    } else {
+      actions.updateTask(dateKey, t.id, { notes: value });
+    }
   }
 
   function remove(t: Task) {
@@ -231,7 +254,12 @@ export function TasksSection({
                     </svg>
                   )}
                 </button>
-                <div className="flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => toggleNotes(t)}
+                  className="flex-1 min-w-0 text-left"
+                  title={t.notes ? "Ver nota" : "Adicionar nota"}
+                >
                   <p
                     className={`text-sm flex items-center gap-1.5 ${
                       t.done ? "line-through text-muted-foreground" : ""
@@ -244,6 +272,12 @@ export function TasksSection({
                         className="text-[color:var(--teal)] shrink-0"
                       />
                     )}
+                    {t.notes && t.notes.trim().length > 0 && (
+                      <NotebookPen
+                        size={12}
+                        className="text-[color:var(--teal-deep)] shrink-0"
+                      />
+                    )}
                   </p>
                   {(t.time || t.duration) && (
                     <p className="text-xs text-muted-foreground">
@@ -251,7 +285,7 @@ export function TasksSection({
                       {t.duration ? ` · ${t.duration} min` : ""}
                     </p>
                   )}
-                </div>
+                </button>
                 <span
                   className={`shrink-0 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full font-medium ${priorityStyles[t.priority]}`}
                 >
@@ -271,6 +305,37 @@ export function TasksSection({
                     aria-label="Excluir"
                   >
                     <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
+            {notesOpenId === t.id && editingId !== t.id && (
+              <div className="mt-2 ml-8 rounded-md bg-[color:var(--pink-bg)]/40 border border-[color:var(--pink-soft)]/40 p-2">
+                <textarea
+                  autoFocus
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  onBlur={() => saveNote(t)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      saveNote(t);
+                      setNotesOpenId(null);
+                    }
+                  }}
+                  placeholder="Detalhes, lista, links..."
+                  rows={4}
+                  className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--pink)]/40"
+                />
+                <div className="flex items-center justify-between mt-1.5 text-[11px] text-muted-foreground">
+                  <span>Salva ao sair do campo</span>
+                  <button
+                    onClick={() => {
+                      saveNote(t);
+                      setNotesOpenId(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-2.5 py-1 text-xs"
+                  >
+                    <Check size={12} /> Fechar
                   </button>
                 </div>
               </div>

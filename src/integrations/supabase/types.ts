@@ -274,6 +274,7 @@ export type Database = {
           duracao_min: number | null
           horario: string | null
           id: string
+          notas: string | null
           prioridade: string
           tipo: string
           titulo: string
@@ -286,6 +287,7 @@ export type Database = {
           duracao_min?: number | null
           horario?: string | null
           id?: string
+          notas?: string | null
           prioridade?: string
           tipo: string
           titulo: string
@@ -298,6 +300,7 @@ export type Database = {
           duracao_min?: number | null
           horario?: string | null
           id?: string
+          notas?: string | null
           prioridade?: string
           tipo?: string
           titulo?: string
@@ -315,6 +318,7 @@ export type Database = {
           frequencia: string
           horario: string | null
           id: string
+          notas: string | null
           prioridade: string
           skipped_dates: string[]
           tipo: string
@@ -330,6 +334,7 @@ export type Database = {
           frequencia: string
           horario?: string | null
           id?: string
+          notas?: string | null
           prioridade?: string
           skipped_dates?: string[]
           tipo: string
@@ -345,6 +350,7 @@ export type Database = {
           frequencia?: string
           horario?: string | null
           id?: string
+          notas?: string | null
           prioridade?: string
           skipped_dates?: string[]
           tipo?: string
