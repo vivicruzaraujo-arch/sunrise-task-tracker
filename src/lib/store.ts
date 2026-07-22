@@ -388,6 +388,7 @@ async function hydrate(userId: string) {
         priority: t.prioridade as Priority,
         done: t.concluida,
         kind: t.tipo === "trabalho" ? "work" : "personal",
+        notes: (t as { notas?: string | null }).notas ?? undefined,
       });
     }
     for (const e of treinos.data ?? []) {
