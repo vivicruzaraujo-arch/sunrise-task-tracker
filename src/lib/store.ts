@@ -1183,6 +1183,7 @@ export function expandRecurringForDay(
       duration: r.duration,
       priority: r.priority,
       kind: r.kind,
+      notes: r.notes,
       done: done.includes(r.id),
       recurringId: r.id,
     }));
