@@ -590,6 +590,7 @@ export const actions = {
     if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
     if (patch.done !== undefined) dbPatch.concluida = patch.done;
     if (patch.kind !== undefined) dbPatch.tipo = patch.kind === "work" ? "trabalho" : "pessoal";
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
     if (Object.keys(dbPatch).length === 0) return;
     supabase
       .from("tarefas")
