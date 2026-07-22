@@ -19,6 +19,7 @@ export interface Task {
   priority: Priority;
   done: boolean;
   kind: TaskKind;
+  notes?: string;
   recurringId?: string;
 }
 export interface RecurringTask {
@@ -28,6 +29,7 @@ export interface RecurringTask {
   duration?: number;
   priority: Priority;
   kind: TaskKind;
+  notes?: string;
   frequency: RecurrenceFrequency;
   startDate: string;
   endDate?: string;
