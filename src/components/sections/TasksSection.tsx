@@ -117,6 +117,25 @@ export function TasksSection({
     setEditingId(null);
   }
 
+  function toggleNotes(t: Task) {
+    if (notesOpenId === t.id) {
+      saveNote(t);
+      setNotesOpenId(null);
+      return;
+    }
+    setNotesOpenId(t.id);
+    setNoteDraft(t.notes ?? "");
+  }
+  function saveNote(t: Task) {
+    const value = noteDraft;
+    if ((t.notes ?? "") === value) return;
+    if (t.recurringId) {
+      actions.updateRecurring(t.recurringId, { notes: value });
+    } else {
+      actions.updateTask(dateKey, t.id, { notes: value });
+    }
+  }
+
   function remove(t: Task) {
     if (t.recurringId) {
       const ok = window.confirm(
