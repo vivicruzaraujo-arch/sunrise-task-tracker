@@ -549,7 +549,8 @@ export const actions = {
         duracao_min: t.duration ?? null,
         prioridade: t.priority,
         data: key,
-      })
+        notas: t.notes ?? null,
+      } as never)
       .then(({ error }) => error && toastErr("Adicionar tarefa", error));
   },
   toggleTask(key: string, id: string) {
