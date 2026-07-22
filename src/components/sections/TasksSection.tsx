@@ -46,6 +46,10 @@ export function TasksSection({
   const [eDuration, setEDuration] = useState("");
   const [ePriority, setEPriority] = useState<Priority>("Média");
 
+  // notes state
+  const [notesOpenId, setNotesOpenId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? (done / tasks.length) * 100 : 0;
   const isWork = kind === "work";
