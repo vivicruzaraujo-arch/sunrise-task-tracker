@@ -308,6 +308,33 @@ export type Database = {
         }
         Relationships: []
       }
+      tarefas_backlog: {
+        Row: {
+          created_at: string
+          id: string
+          notas: string | null
+          prioridade: string
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          notas?: string | null
+          prioridade?: string
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notas?: string | null
+          prioridade?: string
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tarefas_recorrentes: {
         Row: {
           created_at: string

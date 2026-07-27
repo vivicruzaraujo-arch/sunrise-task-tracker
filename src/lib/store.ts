@@ -130,6 +130,13 @@ export interface Settings {
   installments: Installment[];
 }
 
+export interface BacklogTask {
+  id: string;
+  title: string;
+  priority: Priority;
+  notes?: string;
+}
+
 export function workTimeFor(settings: Settings, dateKey: string): string {
   const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
   return settings.workTimes?.[dow] ?? settings.workTime ?? "";
@@ -143,6 +150,7 @@ interface DB {
   days: Record<string, DayData>;
   recurring: RecurringTask[];
   recurringExercises: RecurringExercise[];
+  backlog: BacklogTask[];
 }
 
 const EMPTY_DAY: DayData = {
@@ -186,7 +194,7 @@ const defaultSettings: Settings = {
   installments: [],
 };
 
-let db: DB = { days: {}, recurring: [], recurringExercises: [] };
+let db: DB = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
 let settings: Settings = defaultSettings;
 let currentUserId: string | null = null;
 let hydrated = false;
@@ -247,7 +255,7 @@ function parseRangeTime(range?: string): { inicio: string | null; fim: string | 
 // ============================================================================
 
 async function hydrate(userId: string) {
-  const nextDb: DB = { days: {}, recurring: [], recurringExercises: [] };
+  const nextDb: DB = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
   const nextSettings: Settings = { ...defaultSettings };
 
   try {
@@ -264,6 +272,7 @@ async function hydrate(userId: string) {
       gastosFixos,
       parceladas,
       financasMes,
+      backlog,
     ] = await Promise.all([
       supabase.from("configuracoes").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("tarefas_recorrentes").select("*").eq("user_id", userId),
@@ -283,6 +292,7 @@ async function hydrate(userId: string) {
         .eq("mes", currentMonthYear().mes)
         .eq("ano", currentMonthYear().ano)
         .maybeSingle(),
+      (supabase.from as never as (t: string) => { select: (c: string) => { eq: (col: string, v: string) => Promise<{ data: Array<{ id: string; titulo: string; prioridade: string; notas: string | null }> | null }> } })("tarefas_backlog").select("*").eq("user_id", userId),
     ]);
 
     // ----- settings from configuracoes -----
@@ -347,6 +357,13 @@ async function hydrate(userId: string) {
     }
 
     // ----- recurring exercises -----
+    nextDb.backlog = (backlog?.data ?? []).map((b) => ({
+      id: b.id,
+      title: b.titulo,
+      priority: b.prioridade as Priority,
+      notes: b.notas ?? undefined,
+    }));
+
     nextDb.recurringExercises = (recEx.data ?? []).map((r) => ({
       id: r.id,
       title: r.modalidade,
@@ -461,7 +478,7 @@ if (typeof window !== "undefined") {
     if (event === "SIGNED_OUT" || !u) {
       currentUserId = null;
       hydrated = false;
-      db = { days: {}, recurring: [], recurringExercises: [] };
+      db = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
       settings = defaultSettings;
       emit();
       return;
@@ -469,7 +486,7 @@ if (typeof window !== "undefined") {
     if (u.id !== currentUserId) {
       currentUserId = u.id;
       hydrated = false;
-      db = { days: {}, recurring: [], recurringExercises: [] };
+      db = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
       emit();
       hydrate(u.id);
     }
@@ -1065,6 +1082,67 @@ export const actions = {
         .then(({ error }) => error && toastErr("Configurações", error));
     }
   },
+
+  // ---------- Backlog (to-do list without a date) ----------
+  addBacklog(t: Omit<BacklogTask, "id">) {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const item: BacklogTask = { ...t, id };
+    mutateLocal(() => {
+      db.backlog.push(item);
+    });
+    (supabase.from as never as (t: string) => { insert: (r: unknown) => Promise<{ error: unknown }> })(
+      "tarefas_backlog",
+    )
+      .insert({ id, user_id: u, titulo: t.title, prioridade: t.priority, notas: t.notes ?? null })
+      .then(({ error }) => error && toastErr("Adicionar à lista", error));
+  },
+  removeBacklog(id: string) {
+    mutateLocal(() => {
+      db.backlog = db.backlog.filter((b) => b.id !== id);
+    });
+    (supabase.from as never as (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<{ error: unknown }> } })(
+      "tarefas_backlog",
+    )
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover da lista", error));
+  },
+  updateBacklog(id: string, patch: Partial<Omit<BacklogTask, "id">>) {
+    const item = db.backlog.find((b) => b.id === id);
+    if (!item) return;
+    mutateLocal(() => Object.assign(item, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.titulo = patch.title;
+    if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
+    if (Object.keys(dbPatch).length === 0) return;
+    (supabase.from as never as (t: string) => { update: (p: unknown) => { eq: (c: string, v: string) => Promise<{ error: unknown }> } })(
+      "tarefas_backlog",
+    )
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar item", error));
+  },
+  allocateBacklog(
+    id: string,
+    dateKey: string,
+    opts: { time?: string; duration?: number; kind?: TaskKind } = {},
+  ) {
+    const item = db.backlog.find((b) => b.id === id);
+    if (!item) return;
+    // Create a real task on that day, then remove from backlog
+    actions.addTask(dateKey, {
+      title: item.title,
+      priority: item.priority,
+      notes: item.notes,
+      kind: opts.kind ?? "personal",
+      time: opts.time,
+      duration: opts.duration,
+    });
+    actions.removeBacklog(id);
+  },
 };
 
 // ============================================================================
@@ -1073,6 +1151,15 @@ export const actions = {
 
 const EMPTY_RECURRING: RecurringTask[] = [];
 const EMPTY_RECURRING_EX: RecurringExercise[] = [];
+const EMPTY_BACKLOG: BacklogTask[] = [];
+
+export function useBacklog(): BacklogTask[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => db.backlog,
+    () => EMPTY_BACKLOG,
+  );
+}
 const EMPTY_DAYS: Record<string, DayData> = {};
 
 export function getDay(key: string): DayData {
