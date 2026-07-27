@@ -272,6 +272,7 @@ async function hydrate(userId: string) {
       gastosFixos,
       parceladas,
       financasMes,
+      backlog,
     ] = await Promise.all([
       supabase.from("configuracoes").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("tarefas_recorrentes").select("*").eq("user_id", userId),
@@ -291,6 +292,7 @@ async function hydrate(userId: string) {
         .eq("mes", currentMonthYear().mes)
         .eq("ano", currentMonthYear().ano)
         .maybeSingle(),
+      (supabase.from as never as (t: string) => { select: (c: string) => { eq: (col: string, v: string) => Promise<{ data: Array<{ id: string; titulo: string; prioridade: string; notas: string | null }> | null }> } })("tarefas_backlog").select("*").eq("user_id", userId),
     ]);
 
     // ----- settings from configuracoes -----
