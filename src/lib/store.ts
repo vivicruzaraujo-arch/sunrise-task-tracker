@@ -150,6 +150,7 @@ interface DB {
   days: Record<string, DayData>;
   recurring: RecurringTask[];
   recurringExercises: RecurringExercise[];
+  backlog: BacklogTask[];
 }
 
 const EMPTY_DAY: DayData = {
