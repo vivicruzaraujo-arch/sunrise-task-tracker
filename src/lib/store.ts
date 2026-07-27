@@ -1151,6 +1151,15 @@ export const actions = {
 
 const EMPTY_RECURRING: RecurringTask[] = [];
 const EMPTY_RECURRING_EX: RecurringExercise[] = [];
+const EMPTY_BACKLOG: BacklogTask[] = [];
+
+export function useBacklog(): BacklogTask[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => db.backlog,
+    () => EMPTY_BACKLOG,
+  );
+}
 const EMPTY_DAYS: Record<string, DayData> = {};
 
 export function getDay(key: string): DayData {
