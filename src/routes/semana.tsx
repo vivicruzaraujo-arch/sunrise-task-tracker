@@ -464,3 +464,201 @@ function DayBar({
     </div>
   );
 }
+
+// ============================================================================
+// TO-DO / BACKLOG
+// ============================================================================
+
+const PRIORITIES: Priority[] = ["Alta", "Média", "Baixa"];
+
+function TodoCard() {
+  const backlog = useBacklog();
+  const [title, setTitle] = useState("");
+  const [priority, setPriority] = useState<Priority>("Média");
+  const [allocatingId, setAllocatingId] = useState<string | null>(null);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t) return;
+    actions.addBacklog({ title: t, priority });
+    setTitle("");
+    setPriority("Média");
+  }
+
+  return (
+    <section className="card-base border-l-pink p-5 md:p-6">
+      <header className="flex items-center gap-2 mb-4">
+        <ListTodo size={18} className="text-[color:var(--pink)]" />
+        <h2 className="font-serif text-xl md:text-2xl">Lista de tarefas</h2>
+        <span className="ml-auto text-xs text-muted-foreground">
+          {backlog.length} {backlog.length === 1 ? "item" : "itens"}
+        </span>
+      </header>
+
+      <form onSubmit={submit} className="flex flex-wrap gap-2 mb-4">
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="O que precisa ser feito?"
+          className="flex-1 min-w-[160px] px-3 py-2 rounded-lg border border-border bg-background text-sm"
+        />
+        <select
+          value={priority}
+          onChange={(e) => setPriority(e.target.value as Priority)}
+          className="px-3 py-2 rounded-lg border border-border bg-background text-sm"
+        >
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-lg bg-[color:var(--pink)] text-white text-sm font-medium hover:opacity-90 inline-flex items-center gap-1.5"
+        >
+          <Plus size={16} /> Adicionar
+        </button>
+      </form>
+
+      {backlog.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Sua lista está vazia. Adicione tarefas que ainda não têm horário.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {backlog.map((item) => (
+            <li
+              key={item.id}
+              className="rounded-lg border border-border bg-card/50 p-3"
+            >
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="flex-1 text-sm font-medium">{item.title}</span>
+                <span
+                  className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full"
+                  style={{
+                    background:
+                      item.priority === "Alta"
+                        ? "var(--pink-bg)"
+                        : "var(--teal-soft)",
+                    color:
+                      item.priority === "Alta"
+                        ? "var(--pink)"
+                        : "var(--teal-deep)",
+                  }}
+                >
+                  {item.priority}
+                </span>
+                <button
+                  onClick={() =>
+                    setAllocatingId(allocatingId === item.id ? null : item.id)
+                  }
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[color:var(--teal-soft)] text-[color:var(--teal-deep)] hover:opacity-80"
+                >
+                  <CalendarPlus size={13} /> Alocar
+                </button>
+                <button
+                  onClick={() => actions.removeBacklog(item.id)}
+                  className="h-7 w-7 grid place-items-center rounded-full hover:bg-muted text-muted-foreground"
+                  aria-label="Remover"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              {allocatingId === item.id && (
+                <AllocateForm
+                  onCancel={() => setAllocatingId(null)}
+                  onSubmit={(payload) => {
+                    actions.allocateBacklog(item.id, payload.dateKey, {
+                      time: payload.time || undefined,
+                      duration: payload.duration,
+                      kind: payload.kind,
+                    });
+                    setAllocatingId(null);
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AllocateForm({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (p: {
+    dateKey: string;
+    time: string;
+    duration?: number;
+    kind: TaskKind;
+  }) => void;
+  onCancel: () => void;
+}) {
+  const [dateKey, setDateKey] = useState(todayKey());
+  const [time, setTime] = useState("");
+  const [duration, setDuration] = useState<string>("");
+  const [kind, setKind] = useState<TaskKind>("personal");
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!dateKey) return;
+        const d = duration ? Math.max(0, Number(duration)) : undefined;
+        onSubmit({ dateKey, time, duration: d, kind });
+      }}
+      className="mt-3 grid grid-cols-2 md:grid-cols-5 gap-2"
+    >
+      <input
+        type="date"
+        value={dateKey}
+        onChange={(e) => setDateKey(e.target.value)}
+        className="px-2 py-1.5 rounded-md border border-border bg-background text-xs col-span-2 md:col-span-1"
+      />
+      <input
+        type="time"
+        value={time}
+        onChange={(e) => setTime(e.target.value)}
+        className="px-2 py-1.5 rounded-md border border-border bg-background text-xs"
+      />
+      <input
+        type="number"
+        min={0}
+        step={5}
+        value={duration}
+        onChange={(e) => setDuration(e.target.value)}
+        placeholder="Duração (min)"
+        className="px-2 py-1.5 rounded-md border border-border bg-background text-xs"
+      />
+      <select
+        value={kind}
+        onChange={(e) => setKind(e.target.value as TaskKind)}
+        className="px-2 py-1.5 rounded-md border border-border bg-background text-xs"
+      >
+        <option value="personal">Pessoal</option>
+        <option value="work">Trabalho</option>
+      </select>
+      <div className="flex gap-1 col-span-2 md:col-span-1">
+        <button
+          type="submit"
+          className="flex-1 px-3 py-1.5 rounded-md bg-[color:var(--pink)] text-white text-xs font-medium hover:opacity-90"
+        >
+          Alocar
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-3 py-1.5 rounded-md border border-border text-xs hover:bg-muted"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
