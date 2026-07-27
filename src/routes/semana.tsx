@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   CheckCircle2,
   Flame,
@@ -9,9 +9,22 @@ import {
   Droplet,
   TrendingUp,
   TrendingDown,
+  ListTodo,
+  Plus,
+  X,
+  CalendarPlus,
 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
-import { useAllDays, useSettings, todayKey, type DayData } from "@/lib/store";
+import {
+  useAllDays,
+  useSettings,
+  useBacklog,
+  actions,
+  todayKey,
+  type DayData,
+  type Priority,
+  type TaskKind,
+} from "@/lib/store";
 
 const BASAL_KCAL = 1250;
 const NEAT_KCAL = 200;
