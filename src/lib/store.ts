@@ -194,7 +194,7 @@ const defaultSettings: Settings = {
   installments: [],
 };
 
-let db: DB = { days: {}, recurring: [], recurringExercises: [] };
+let db: DB = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
 let settings: Settings = defaultSettings;
 let currentUserId: string | null = null;
 let hydrated = false;
@@ -255,7 +255,7 @@ function parseRangeTime(range?: string): { inicio: string | null; fim: string | 
 // ============================================================================
 
 async function hydrate(userId: string) {
-  const nextDb: DB = { days: {}, recurring: [], recurringExercises: [] };
+  const nextDb: DB = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
   const nextSettings: Settings = { ...defaultSettings };
 
   try {
@@ -469,7 +469,7 @@ if (typeof window !== "undefined") {
     if (event === "SIGNED_OUT" || !u) {
       currentUserId = null;
       hydrated = false;
-      db = { days: {}, recurring: [], recurringExercises: [] };
+      db = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
       settings = defaultSettings;
       emit();
       return;
@@ -477,7 +477,7 @@ if (typeof window !== "undefined") {
     if (u.id !== currentUserId) {
       currentUserId = u.id;
       hydrated = false;
-      db = { days: {}, recurring: [], recurringExercises: [] };
+      db = { days: {}, recurring: [], recurringExercises: [], backlog: [] };
       emit();
       hydrate(u.id);
     }
