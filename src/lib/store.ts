@@ -1082,6 +1082,67 @@ export const actions = {
         .then(({ error }) => error && toastErr("Configurações", error));
     }
   },
+
+  // ---------- Backlog (to-do list without a date) ----------
+  addBacklog(t: Omit<BacklogTask, "id">) {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    const item: BacklogTask = { ...t, id };
+    mutateLocal(() => {
+      db.backlog.push(item);
+    });
+    (supabase.from as never as (t: string) => { insert: (r: unknown) => Promise<{ error: unknown }> })(
+      "tarefas_backlog",
+    )
+      .insert({ id, user_id: u, titulo: t.title, prioridade: t.priority, notas: t.notes ?? null })
+      .then(({ error }) => error && toastErr("Adicionar à lista", error));
+  },
+  removeBacklog(id: string) {
+    mutateLocal(() => {
+      db.backlog = db.backlog.filter((b) => b.id !== id);
+    });
+    (supabase.from as never as (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<{ error: unknown }> } })(
+      "tarefas_backlog",
+    )
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Remover da lista", error));
+  },
+  updateBacklog(id: string, patch: Partial<Omit<BacklogTask, "id">>) {
+    const item = db.backlog.find((b) => b.id === id);
+    if (!item) return;
+    mutateLocal(() => Object.assign(item, patch));
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.titulo = patch.title;
+    if (patch.priority !== undefined) dbPatch.prioridade = patch.priority;
+    if (patch.notes !== undefined) dbPatch.notas = patch.notes ?? null;
+    if (Object.keys(dbPatch).length === 0) return;
+    (supabase.from as never as (t: string) => { update: (p: unknown) => { eq: (c: string, v: string) => Promise<{ error: unknown }> } })(
+      "tarefas_backlog",
+    )
+      .update(dbPatch)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Atualizar item", error));
+  },
+  allocateBacklog(
+    id: string,
+    dateKey: string,
+    opts: { time?: string; duration?: number; kind?: TaskKind } = {},
+  ) {
+    const item = db.backlog.find((b) => b.id === id);
+    if (!item) return;
+    // Create a real task on that day, then remove from backlog
+    actions.addTask(dateKey, {
+      title: item.title,
+      priority: item.priority,
+      notes: item.notes,
+      kind: opts.kind ?? "personal",
+      time: opts.time,
+      duration: opts.duration,
+    });
+    actions.removeBacklog(id);
+  },
 };
 
 // ============================================================================
