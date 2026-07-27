@@ -357,6 +357,13 @@ async function hydrate(userId: string) {
     }
 
     // ----- recurring exercises -----
+    nextDb.backlog = (backlog?.data ?? []).map((b) => ({
+      id: b.id,
+      title: b.titulo,
+      priority: b.prioridade as Priority,
+      notes: b.notas ?? undefined,
+    }));
+
     nextDb.recurringExercises = (recEx.data ?? []).map((r) => ({
       id: r.id,
       title: r.modalidade,
