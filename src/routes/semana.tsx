@@ -170,6 +170,10 @@ function WeekPage() {
           <p className="text-sm text-muted-foreground mt-2">{rangeLabel}</p>
         </header>
 
+        <div className="mb-5">
+          <TodoCard />
+        </div>
+
         <div className="grid lg:grid-cols-2 gap-5">
           {/* TAREFAS */}
           <Card accent="pink" icon={<CheckCircle2 size={18} className="text-[color:var(--pink)]" />} title="Tarefas">
