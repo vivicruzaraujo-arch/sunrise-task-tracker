@@ -130,6 +130,13 @@ export interface Settings {
   installments: Installment[];
 }
 
+export interface BacklogTask {
+  id: string;
+  title: string;
+  priority: Priority;
+  notes?: string;
+}
+
 export function workTimeFor(settings: Settings, dateKey: string): string {
   const dow = String(new Date(dateKey + "T00:00:00").getDay()) as WeekdayKey;
   return settings.workTimes?.[dow] ?? settings.workTime ?? "";
