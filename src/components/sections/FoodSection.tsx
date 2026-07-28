@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Plus, Trash2, Apple } from "lucide-react";
+import { Plus, Trash2, Apple, Sparkles, Loader2 } from "lucide-react";
 import { actions, type FoodItem, type MealKey, useSettings } from "@/lib/store";
+import { estimateFoodCalories } from "@/lib/api/calories.functions";
 import { SectionCard, Progress } from "../SectionCard";
+
 
 const meals: { key: MealKey; label: string }[] = [
   { key: "breakfast", label: "Café" },
