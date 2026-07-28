@@ -113,7 +113,7 @@ export function FoodSection({
         ))}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2">
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_100px_auto_auto] gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -128,12 +128,29 @@ export function FoodSection({
           className="rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <button
+          onClick={estimate}
+          disabled={!name.trim() || estimating}
+          title="Estimar calorias com IA"
+          className="inline-flex items-center justify-center gap-1 rounded-md border border-[color:var(--teal)] text-[color:var(--teal-deep)] px-3 py-2 text-sm font-medium hover:bg-[color:var(--teal-soft)] transition disabled:opacity-40"
+        >
+          {estimating ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Sparkles size={16} />
+          )}
+          <span className="sm:hidden">Estimar kcal</span>
+        </button>
+        <button
           onClick={add}
           className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
         >
           <Plus size={16} /> Adicionar
         </button>
       </div>
+      {aiHint && (
+        <p className="mt-2 text-xs text-muted-foreground">{aiHint}</p>
+      )}
+
     </SectionCard>
   );
 }
