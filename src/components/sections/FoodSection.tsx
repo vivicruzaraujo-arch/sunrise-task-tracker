@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Plus, Trash2, Apple } from "lucide-react";
+import { Plus, Trash2, Apple, Sparkles, Loader2 } from "lucide-react";
 import { actions, type FoodItem, type MealKey, useSettings } from "@/lib/store";
+import { estimateFoodCalories } from "@/lib/api/calories.functions";
 import { SectionCard, Progress } from "../SectionCard";
+
 
 const meals: { key: MealKey; label: string }[] = [
   { key: "breakfast", label: "Café" },
@@ -21,9 +23,26 @@ export function FoodSection({
   const [active, setActive] = useState<MealKey>("breakfast");
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
+  const [estimating, setEstimating] = useState(false);
+  const [aiHint, setAiHint] = useState<string | null>(null);
 
   const total = food.reduce((s, f) => s + (Number(f.kcal) || 0), 0);
   const pct = (total / settings.kcalGoal) * 100;
+
+  async function estimate() {
+    if (!name.trim() || estimating) return;
+    setEstimating(true);
+    setAiHint(null);
+    try {
+      const res = await estimateFoodCalories({ data: { food: name.trim() } });
+      setKcal(String(res.kcal));
+      setAiHint(`Estimativa da IA · ${res.label}`);
+    } catch (err) {
+      setAiHint(err instanceof Error ? err.message : "Falha ao estimar.");
+    } finally {
+      setEstimating(false);
+    }
+  }
 
   function add() {
     if (!name.trim() || !kcal) return;
@@ -34,9 +53,11 @@ export function FoodSection({
     });
     setName("");
     setKcal("");
+    setAiHint(null);
   }
 
   const filtered = food.filter((f) => f.meal === active);
+
 
   return (
     <SectionCard
@@ -92,7 +113,7 @@ export function FoodSection({
         ))}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2">
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_100px_auto_auto] gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -107,12 +128,29 @@ export function FoodSection({
           className="rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <button
+          onClick={estimate}
+          disabled={!name.trim() || estimating}
+          title="Estimar calorias com IA"
+          className="inline-flex items-center justify-center gap-1 rounded-md border border-[color:var(--teal)] text-[color:var(--teal-deep)] px-3 py-2 text-sm font-medium hover:bg-[color:var(--teal-soft)] transition disabled:opacity-40"
+        >
+          {estimating ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Sparkles size={16} />
+          )}
+          <span className="sm:hidden">Estimar kcal</span>
+        </button>
+        <button
           onClick={add}
           className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
         >
           <Plus size={16} /> Adicionar
         </button>
       </div>
+      {aiHint && (
+        <p className="mt-2 text-xs text-muted-foreground">{aiHint}</p>
+      )}
+
     </SectionCard>
   );
 }
