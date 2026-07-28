@@ -23,9 +23,26 @@ export function FoodSection({
   const [active, setActive] = useState<MealKey>("breakfast");
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
+  const [estimating, setEstimating] = useState(false);
+  const [aiHint, setAiHint] = useState<string | null>(null);
 
   const total = food.reduce((s, f) => s + (Number(f.kcal) || 0), 0);
   const pct = (total / settings.kcalGoal) * 100;
+
+  async function estimate() {
+    if (!name.trim() || estimating) return;
+    setEstimating(true);
+    setAiHint(null);
+    try {
+      const res = await estimateFoodCalories({ data: { food: name.trim() } });
+      setKcal(String(res.kcal));
+      setAiHint(`Estimativa da IA · ${res.label}`);
+    } catch (err) {
+      setAiHint(err instanceof Error ? err.message : "Falha ao estimar.");
+    } finally {
+      setEstimating(false);
+    }
+  }
 
   function add() {
     if (!name.trim() || !kcal) return;
@@ -36,9 +53,11 @@ export function FoodSection({
     });
     setName("");
     setKcal("");
+    setAiHint(null);
   }
 
   const filtered = food.filter((f) => f.meal === active);
+
 
   return (
     <SectionCard
