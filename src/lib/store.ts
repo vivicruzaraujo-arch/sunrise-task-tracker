@@ -507,10 +507,45 @@ function toastErr(context: string, err: unknown) {
   toast.error(`${context}: ${m}`);
 }
 
+// Mutations happen in place for simplicity; afterwards we rebuild the object
+// graph with fresh references so useSyncExternalStore detects the change.
+function refreshRefs() {
+  const days: Record<string, DayData> = {};
+  for (const [k, d] of Object.entries(db.days)) {
+    days[k] = {
+      ...d,
+      tasks: d.tasks.map((t) => ({ ...t })),
+      exercises: d.exercises.map((e) => ({ ...e })),
+      food: d.food.map((f) => ({ ...f })),
+      expenses: d.expenses.map((e) => ({ ...e })),
+      reading: { ...d.reading },
+      recurringDone: [...d.recurringDone],
+      recurringSkipped: [...d.recurringSkipped],
+      recurringExerciseDone: [...d.recurringExerciseDone],
+      recurringExerciseSkipped: [...d.recurringExerciseSkipped],
+    };
+  }
+  db = {
+    days,
+    recurring: db.recurring.map((r) => ({ ...r })),
+    recurringExercises: db.recurringExercises.map((r) => ({ ...r })),
+    backlog: db.backlog.map((b) => ({ ...b })),
+  };
+  settings = {
+    ...settings,
+    fixedExpenses: settings.fixedExpenses.map((f) => ({ ...f })),
+    installments: settings.installments.map((i) => ({ ...i })),
+    currentBook: { ...settings.currentBook },
+    workTimes: { ...settings.workTimes },
+  };
+}
+
 function mutateLocal(fn: () => void) {
   fn();
+  refreshRefs();
   emit();
 }
+
 
 // upsert helper for day-scoped scalar tables (agua, leitura)
 async function upsertAgua(key: string, litros: number) {
