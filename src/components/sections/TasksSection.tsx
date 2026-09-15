@@ -203,6 +203,13 @@ export function TasksSection({
                 />
                 <div className="flex flex-wrap gap-2">
                   <input
+                    type="date"
+                    value={eDate}
+                    onChange={(e) => setEDate(e.target.value)}
+                    title="Dia da tarefa"
+                    className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                  />
+                  <input
                     type="time"
                     value={eTime}
                     onChange={(e) => setETime(e.target.value)}
