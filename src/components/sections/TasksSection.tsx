@@ -45,6 +45,7 @@ export function TasksSection({
   const [eTime, setETime] = useState("");
   const [eDuration, setEDuration] = useState("");
   const [ePriority, setEPriority] = useState<Priority>("Média");
+  const [eDate, setEDate] = useState(dateKey);
 
   // notes state
   const [notesOpenId, setNotesOpenId] = useState<string | null>(null);
