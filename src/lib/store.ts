@@ -650,6 +650,22 @@ export const actions = {
       .eq("id", id)
       .then(({ error }) => error && toastErr("Atualizar tarefa", error));
   },
+  moveTask(fromKey: string, id: string, toKey: string) {
+    if (fromKey === toKey) return;
+    const day = ensureDay(fromKey);
+    const task = day.tasks.find((x) => x.id === id);
+    if (!task) return;
+    mutateLocal(() => {
+      const from = ensureDay(fromKey);
+      from.tasks = from.tasks.filter((x) => x.id !== id);
+      ensureDay(toKey).tasks.push({ ...task });
+    });
+    supabase
+      .from("tarefas")
+      .update({ data: toKey } as never)
+      .eq("id", id)
+      .then(({ error }) => error && toastErr("Mover tarefa", error));
+  },
 
   // ---------- Recurring tasks ----------
   addRecurring(r: Omit<RecurringTask, "id">) {
