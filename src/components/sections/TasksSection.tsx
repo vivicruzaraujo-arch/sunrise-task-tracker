@@ -99,6 +99,7 @@ export function TasksSection({
     setETime(t.time ?? "");
     setEDuration(t.duration ? String(t.duration) : "");
     setEPriority(t.priority);
+    setEDate(dateKey);
   }
   function cancelEdit() {
     setEditingId(null);
@@ -110,10 +111,18 @@ export function TasksSection({
       duration: eDuration ? Number(eDuration) : undefined,
       priority: ePriority,
     };
+    const moved = eDate && eDate !== dateKey;
     if (t.recurringId) {
-      actions.updateRecurring(t.recurringId, patch);
+      if (moved) {
+        // move só esta ocorrência: pula hoje e cria uma tarefa avulsa no novo dia
+        actions.skipRecurringForDay(dateKey, t.recurringId);
+        actions.addTask(eDate, { ...patch, kind, notes: t.notes });
+      } else {
+        actions.updateRecurring(t.recurringId, patch);
+      }
     } else {
       actions.updateTask(dateKey, t.id, patch);
+      if (moved) actions.moveTask(dateKey, t.id, eDate);
     }
     setEditingId(null);
   }
