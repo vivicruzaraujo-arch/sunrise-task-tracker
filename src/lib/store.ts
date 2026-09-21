@@ -66,6 +66,8 @@ export type ExpenseCategory =
   | "Saúde"
   | "Estudos"
   | "Fitness"
+  | "Beleza"
+  | "Casa"
   | "Outros";
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Alimentação",
@@ -74,6 +76,8 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Saúde",
   "Estudos",
   "Fitness",
+  "Beleza",
+  "Casa",
   "Outros",
 ];
 export interface Expense {
