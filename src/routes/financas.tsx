@@ -412,12 +412,14 @@ function FinancePage() {
           </header>
 
           <ul className="divide-y divide-border mb-4">
-            {installmentsList.length === 0 && (
+            {ongoingInstallments.length === 0 && (
               <li className="text-sm text-muted-foreground py-2">
-                Nenhuma compra parcelada cadastrada.
+                {installmentsList.length === 0
+                  ? "Nenhuma compra parcelada cadastrada."
+                  : "Nenhuma parcela em andamento neste mês."}
               </li>
             )}
-            {installmentsList.map((it) => {
+            {ongoingInstallments.map((it) => {
               const [sy, sm] = it.startMonth.split("-").map(Number);
               const startIdx = sy * 12 + (sm - 1);
               const currentIdx = now.getFullYear() * 12 + now.getMonth();
