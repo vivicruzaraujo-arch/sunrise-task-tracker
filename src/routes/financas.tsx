@@ -94,6 +94,13 @@ function FinancePage() {
     (s, it) => s + it.perInstallment,
     0,
   );
+  // Esconde as parcelas já quitadas (que terminaram antes do mês atual)
+  const ongoingInstallments = installmentsList.filter((it) => {
+    const [sy, sm] = it.startMonth.split("-").map(Number);
+    const startIdx = sy * 12 + (sm - 1);
+    const currentIdx = now.getFullYear() * 12 + now.getMonth();
+    return currentIdx - startIdx + 1 <= it.installments;
+  });
 
   const disposable = Math.max(
     0,
