@@ -118,6 +118,7 @@ function FinancePage() {
   );
 
   const monthSpent = monthExpenses.reduce((s, e) => s + e.amount, 0);
+  const totalMonthSpent = monthSpent + fixedTotal + installmentsMonthTotal;
   const monthPct = disposable > 0 ? (monthSpent / disposable) * 100 : 0;
 
   // forms
@@ -242,6 +243,21 @@ function FinancePage() {
             </div>
             <Progress value={monthPct} color="pink" />
           </div>
+        </div>
+
+        {/* Total geral gasto no mês */}
+        <div className="card-base border-l-pink-soft p-5 md:p-6 mb-6">
+          <p className="text-xs uppercase tracking-wider text-[color:var(--pink)] font-medium">
+            Total gasto no mês
+          </p>
+          <p className="font-serif text-4xl md:text-5xl mt-1">
+            R$ {totalMonthSpent.toFixed(2)}
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Gastos do dia a dia R$ {monthSpent.toFixed(2)} · Fixos R${" "}
+            {fixedTotal.toFixed(2)} · Parcelas R${" "}
+            {installmentsMonthTotal.toFixed(2)}
+          </p>
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
