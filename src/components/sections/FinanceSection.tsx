@@ -10,6 +10,8 @@ import {
   BookOpen,
   Dumbbell,
   Package,
+  Sparkles,
+  Home,
 } from "lucide-react";
 import {
   actions,
@@ -29,6 +31,8 @@ export const CATEGORY_ICONS: Record<
   Saúde: HeartPulse,
   Estudos: BookOpen,
   Fitness: Dumbbell,
+  Beleza: Sparkles,
+  Casa: Home,
   Outros: Package,
 };
 
