@@ -10,6 +10,7 @@ import {
   Save,
   CreditCard,
 } from "lucide-react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { AppLayout } from "@/components/AppLayout";
 import { Progress } from "@/components/SectionCard";
 import {
@@ -53,11 +54,11 @@ function FinancePage() {
   const today = now.getDate();
 
   const monthExpenses = useMemo(() => {
-    const out: { date: string; amount: number; desc: string }[] = [];
+    const out: { date: string; amount: number; desc: string; category: string }[] = [];
     for (const [k, d] of Object.entries(days)) {
       if (!k.startsWith(ym)) continue;
       for (const e of d.expenses) {
-        out.push({ date: k, amount: Number(e.amount) || 0, desc: e.desc });
+        out.push({ date: k, amount: Number(e.amount) || 0, desc: e.desc, category: e.category || "Outros" });
       }
     }
     return out;
@@ -119,6 +120,20 @@ function FinancePage() {
 
   const monthSpent = monthExpenses.reduce((s, e) => s + e.amount, 0);
   const totalMonthSpent = monthSpent + fixedTotal + installmentsMonthTotal;
+  const byCategory = (() => {
+    const m: Record<string, number> = {};
+    const add = (c: string | undefined, v: number) => {
+      const k = c || "Outros";
+      m[k] = (m[k] || 0) + v;
+    };
+    monthExpenses.forEach((e) => add(e.category, e.amount));
+    settings.fixedExpenses.forEach((f) => add(f.category, Number(f.amount) || 0));
+    activeInstallments.forEach((it) => add(it.category, it.perInstallment));
+    return Object.entries(m)
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  })();
   const monthPct = disposable > 0 ? (monthSpent / disposable) * 100 : 0;
 
   // forms
@@ -244,6 +259,8 @@ function FinancePage() {
             <Progress value={monthPct} color="pink" />
           </div>
         </div>
+
+        <CategoryPie data={byCategory} total={totalMonthSpent} />
 
         {/* Total geral gasto no mês */}
         <div className="card-base border-l-pink-soft p-5 md:p-6 mb-6">
@@ -596,6 +613,67 @@ function KPI({
         {label}
       </div>
       <p className="font-serif text-2xl mt-1">{value}</p>
+    </div>
+  );
+}
+
+const PIE_COLORS = [
+  "var(--pink)",
+  "var(--teal)",
+  "var(--pink-soft)",
+  "var(--teal-deep)",
+  "var(--teal-soft)",
+  "#b8004f",
+  "#8fcfc2",
+  "#f5b6c8",
+  "#2a5a52",
+];
+
+function CategoryPie({
+  data,
+  total,
+}: {
+  data: { name: string; value: number }[];
+  total: number;
+}) {
+  return (
+    <div className="card-base border-l-teal p-5 md:p-6 mb-6">
+      <p className="text-xs uppercase tracking-wider text-[color:var(--teal-deep)] font-medium mb-3">
+        Gastos por categoria
+      </p>
+      {data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum gasto neste mês.</p>
+      ) : (
+        <div className="grid sm:grid-cols-[220px_1fr] gap-4 items-center">
+          <div className="h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={95} paddingAngle={2} stroke="none">
+                  {data.map((_, i) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <ul className="space-y-2">
+            {data.map((d, i) => {
+              const Icon = categoryIcon(d.name);
+              const pct = total > 0 ? (d.value / total) * 100 : 0;
+              return (
+                <li key={d.name} className="flex items-center gap-2 text-sm">
+                  <span className="h-3 w-3 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                  <Icon size={14} className="text-muted-foreground" />
+                  <span className="flex-1">{d.name}</span>
+                  <span className="text-muted-foreground text-xs">{pct.toFixed(0)}%</span>
+                  <span className="font-medium w-24 text-right">R$ {d.value.toFixed(2)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
