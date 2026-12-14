@@ -364,7 +364,6 @@ const NOT_INCOME_NOTE: Record<string, string> = {
   transferencia_propria: "entre suas contas",
   estorno: "estorno",
   pagamento_fatura: "pagamento de fatura",
-  beneficio: "crédito de benefício",
 };
 
 function creditRows(credits: CreditTx[], salaryTyped: boolean): Row[] {

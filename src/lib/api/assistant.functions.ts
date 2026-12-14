@@ -146,8 +146,10 @@ export const readStatementImages = createServerFn({ method: "POST" })
 Hoje é ${data.today}. Datas como "Hoje", "Ontem", "12 dez" ou "12/12" devem virar datas completas YYYY-MM-DD (se o mês for depois do mês atual, é do ano passado).
 Regras:
 - Liste compras/pagamentos/saídas com "direction":"saida".
-- Liste também as ENTRADAS de dinheiro com "direction":"entrada" e um "incomeType" (salario, freela, pix_recebido, rendimento, reembolso, beneficio, transferencia_propria, estorno, pagamento_fatura). Recarga/crédito de benefício é "beneficio".
-- Ignore saldos e transferências entre carteiras do próprio app.
+- Liste também as ENTRADAS de dinheiro com "direction":"entrada" e um "incomeType" (salario, freela, pix_recebido, rendimento, reembolso, beneficio, transferencia_propria, estorno, pagamento_fatura).
+- Em apps de benefício (Caju, Flash, VR, Alelo, Pluxee): o dinheiro que a empresa deposita é ENTRADA com incomeType "beneficio". Ele costuma aparecer como "Crédito", "Benefício recebido", "Recarga", "Depósito", "Disponibilização", "Saldo adicionado", com o nome da empresa, sinal de "+" ou valor em verde. Liste cada um, com a carteira no label (ex.: "Caju · Refeição", "Caju · Alimentação").
+- Ignore a linha de saldo total e as transferências entre carteiras/saldos do próprio app (ex.: mover de Alimentação para Refeição).
+- Valores com "+" ou em verde são entradas; com "-" ou sem sinal numa lista de compras são saídas.
 - Se vários prints mostrarem a mesma compra (mesma data, valor e estabelecimento), liste uma vez só.
 - "amount" é o valor positivo em reais (número, ponto como separador decimal).
 - "label" é um nome curto e legível do estabelecimento.
@@ -187,7 +189,7 @@ const CREDIT_RULES = `Para cada ENTRADA de dinheiro num extrato brasileiro, deci
 - "pix_recebido": Pix ou TED de outra pessoa → isIncome true
 - "rendimento": rendimento, juros, dividendos, resgate com lucro → isIncome true
 - "reembolso": reembolso de despesa, alguém pagando a parte de uma conta → isIncome true
-- "beneficio": crédito de vale/benefício (Caju, VR, Alelo, Flash) → isIncome false
+- "beneficio": crédito/recarga de vale ou benefício pago pela empresa (Caju, VR, Alelo, Flash, Pluxee) → isIncome true
 - "transferencia_propria": entre contas da própria pessoa (mesmo nome dela, "transferência entre contas", resgate de investimento/caixinha/porquinho, aplicação) → isIncome false
 - "estorno": estorno, devolução de compra, cashback → isIncome false
 - "pagamento_fatura": "pagamento recebido" em fatura de cartão → isIncome false
