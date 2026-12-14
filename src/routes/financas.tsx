@@ -17,6 +17,7 @@ import {
   useSettings,
   useAllDays,
   actions,
+  todayKey,
   EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
   type ExpenseCategory,
@@ -25,7 +26,7 @@ import {
   type Installment,
 } from "@/lib/store";
 import { categoryIcon } from "@/components/sections/FinanceSection";
-import { incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
+import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
 
 
 export const Route = createFileRoute("/financas")({
@@ -56,7 +57,7 @@ function FinancePage() {
   const dim = daysInMonth(now.getFullYear(), now.getMonth());
   const today = now.getDate();
 
-  const monthExpenses = useMemo(() => {
+  const allMonthExpenses = useMemo(() => {
     const out: {
       id: string;
       date: string;
@@ -80,6 +81,9 @@ function FinancePage() {
     }
     return out;
   }, [days, ym]);
+  // O que foi pago com voucher (Caju) fica separado do seu dinheiro.
+  const monthExpenses = allMonthExpenses.filter((e) => e.method !== "vale");
+  const voucherMonthExpenses = allMonthExpenses.filter((e) => e.method === "vale");
 
   const spentToDate = monthExpenses
     .filter((e) => Number(e.date.slice(8, 10)) <= today)
@@ -122,8 +126,19 @@ function FinancePage() {
 
   const { entries: incomeEntries, missingTable: incomeTableMissing } = useIncomeEntries();
   const monthIncome = incomeEntries
-    .filter((e) => e.date.startsWith(ym))
+    .filter((e) => e.date.startsWith(ym) && e.type !== "beneficio")
     .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  // ---- Caju / voucher: saldo próprio, acumulado desde o começo ----
+  const voucherIn = incomeEntries.filter((e) => e.type === "beneficio");
+  const voucherSpentAll = Object.values(days)
+    .flatMap((d) => d.expenses)
+    .filter((e) => e.method === "vale")
+    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const voucherReceivedAll = voucherIn.reduce((sum, e) => sum + e.amount, 0);
+  const voucherBalance = Math.round((voucherReceivedAll - voucherSpentAll) * 100) / 100;
+  const voucherMonthIn = voucherIn.filter((e) => e.date.startsWith(ym)).reduce((sum, e) => sum + e.amount, 0);
+  const voucherMonthOut = voucherMonthExpenses.reduce((sum, e) => sum + e.amount, 0);
   const extractIncome = monthIncome.reduce((s, e) => s + e.amount, 0);
   const incomeTotal = settings.income + extractIncome;
 
@@ -133,6 +148,9 @@ function FinancePage() {
   );
 
   const perDay = dim > 0 ? disposable / dim : 0;
+  // Média para o resto do mês: o que sobrou (sem contar hoje) dividido pelos dias de hoje até o fim.
+  const daysLeft = dim - today + 1;
+  const avgRestOfMonth = daysLeft > 0 ? (disposable - spentBeforeToday) / daysLeft : 0;
   const allowedToDate = perDay * today;
   const rollingBalance = allowedToDate - spentToDate; // positive = sobra; saldo extra para hoje
   const availableToday = perDay + (allowedToDate - perDay - spentBeforeToday);
@@ -275,6 +293,24 @@ function FinancePage() {
             </strong>
           </p>
 
+          <div className="mt-4 rounded-xl bg-[color:var(--matcha-pale)] px-4 py-3">
+            <p className="text-xs uppercase tracking-wider text-[color:var(--matcha-deep)] font-medium">
+              Média por dia até o fim do mês
+            </p>
+            <p className="mt-1">
+              <span
+                className="font-serif text-3xl"
+                style={{ color: avgRestOfMonth >= 0 ? "var(--matcha-deep)" : "var(--strawberry)" }}
+              >
+                R$ {avgRestOfMonth.toFixed(2)}
+              </span>
+              <span className="text-sm text-muted-foreground"> /dia</span>
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {daysLeft === 1 ? "Hoje é o último dia do mês." : `Para os ${daysLeft} dias de hoje até o dia ${dim}.`}
+            </p>
+          </div>
+
           <div className="mt-5">
             <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
               <span>Mês: R$ {monthSpent.toFixed(2)}</span>
@@ -283,6 +319,25 @@ function FinancePage() {
             <Progress value={monthPct} color="pink" />
           </div>
         </div>
+
+        <CajuCard
+          balance={voucherBalance}
+          monthIn={voucherMonthIn}
+          monthOut={voucherMonthOut}
+          onAdjust={(real) => {
+            const diff = Math.round((real - voucherBalance) * 100) / 100;
+            if (!diff) return;
+            const d = todayKey();
+            if (diff > 0) addIncome({ desc: "Ajuste de saldo do Caju", amount: diff, type: "beneficio", date: d });
+            else
+              actions.addExpense(d, {
+                desc: "Ajuste de saldo do Caju",
+                amount: -diff,
+                category: "Outros",
+                method: "vale",
+              });
+          }}
+        />
 
         <CategoryPie data={byCategory} total={totalMonthSpent} />
 
@@ -630,14 +685,14 @@ function FinancePage() {
           <header className="flex items-center justify-between mb-4">
             <h2 className="font-serif text-xl md:text-2xl">Gastos do mês</h2>
             <span className="text-sm text-muted-foreground">
-              {monthExpenses.length} lançamento
-              {monthExpenses.length === 1 ? "" : "s"}
+              {allMonthExpenses.length} lançamento
+              {allMonthExpenses.length === 1 ? "" : "s"}
             </span>
           </header>
-          {monthExpenses.length > 0 && (
+          {allMonthExpenses.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-4">
               {[...PAYMENT_METHODS, { key: undefined, label: "Não informado" }].map((m) => {
-                const total = monthExpenses
+                const total = allMonthExpenses
                   .filter((e) => e.method === m.key)
                   .reduce((sum, e) => sum + e.amount, 0);
                 if (!total) return null;
@@ -652,13 +707,13 @@ function FinancePage() {
               })}
             </div>
           )}
-          {monthExpenses.length === 0 ? (
+          {allMonthExpenses.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Registre seus gastos diários na aba <strong>Hoje</strong>.
             </p>
           ) : (
             <ul className="divide-y divide-border max-h-[28rem] overflow-y-auto" data-no-swipe>
-              {[...monthExpenses]
+              {[...allMonthExpenses]
                 .sort((a, b) => (a.date < b.date ? 1 : -1))
                 .map((e) => {
                   const Icon = categoryIcon(e.category as ExpenseCategory);
@@ -724,6 +779,75 @@ function FinancePage() {
         </section>
       </div>
     </AppLayout>
+  );
+}
+
+function CajuCard({
+  balance,
+  monthIn,
+  monthOut,
+  onAdjust,
+}: {
+  balance: number;
+  monthIn: number;
+  monthOut: number;
+  onAdjust: (realBalance: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [real, setReal] = useState("");
+  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return (
+    <div className="card-base border-l-teal p-5 md:p-6 mb-6 bg-[color:var(--matcha-pale)]/40">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-[color:var(--matcha-deep)] font-medium">
+            Saldo do Caju (voucher)
+          </p>
+          <p
+            className="font-serif text-4xl mt-2"
+            style={{ color: balance >= 0 ? "var(--matcha-deep)" : "var(--strawberry)" }}
+          >
+            {brl(balance)}
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Este mês: entrou <b className="text-foreground">{brl(monthIn)}</b> · gastou{" "}
+            <b className="text-foreground">{brl(monthOut)}</b>
+          </p>
+        </div>
+        <button
+          onClick={() => setEditing((v) => !v)}
+          className="rounded-full border border-[color:var(--matcha)] px-3 py-1.5 text-xs text-[color:var(--matcha-deep)]"
+        >
+          Ajustar saldo
+        </button>
+      </div>
+      {editing && (
+        <form
+          className="mt-4 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = Number(real.replace(",", "."));
+            if (Number.isNaN(v)) return;
+            onAdjust(v);
+            setEditing(false);
+            setReal("");
+          }}
+        >
+          <span className="text-sm text-muted-foreground">Saldo que aparece no app do Caju:</span>
+          <input
+            inputMode="decimal"
+            value={real}
+            onChange={(e) => setReal(e.target.value)}
+            placeholder="R$"
+            className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <button className="rounded-full bg-[color:var(--matcha-deep)] text-white px-4 py-2 text-sm">Salvar</button>
+        </form>
+      )}
+      <p className="text-xs text-muted-foreground mt-3">
+        Compras no voucher e o crédito do benefício não entram no “Você pode gastar hoje” nem no total do mês.
+      </p>
+    </div>
   );
 }
 

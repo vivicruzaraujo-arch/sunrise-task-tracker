@@ -1442,7 +1442,8 @@ export function summarize(d: DayData) {
     tasksDone: d.tasks.filter((t) => t.done).length,
     tasksTotal: d.tasks.length,
     kcal: d.food.reduce((s, f) => s + (Number(f.kcal) || 0), 0),
-    spent: d.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+    // Voucher (Caju) fica separado: não conta como gasto do seu dinheiro.
+    spent: d.expenses.filter((e) => e.method !== "vale").reduce((s, e) => s + (Number(e.amount) || 0), 0),
     pages: d.reading.pages,
     water: d.water ?? 0,
     exercisesDone: d.exercises.filter((e) => e.done).length,

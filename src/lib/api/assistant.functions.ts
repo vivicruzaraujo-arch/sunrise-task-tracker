@@ -217,3 +217,40 @@ Responda APENAS com JSON: {"items":[{"type":string,"isIncome":boolean,"label":st
     });
     return { items: Array.isArray(res.items) ? res.items : [] };
   });
+
+// ---------------------------------------------------------------------------
+// 6) WhatsApp: conversas exportadas → demandas para a agenda
+// ---------------------------------------------------------------------------
+export const extractChatTasks = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      chats: z
+        .array(z.object({ name: z.string().max(200), text: z.string().max(200_000) }))
+        .min(1)
+        .max(10),
+      myName: z.string().max(120).optional(),
+      today: z.string(),
+      now: z.string(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const who = data.myName?.trim()
+      ? `A usuária aparece nas conversas como "${data.myName.trim()}" (ou "Você"/"You").`
+      : 'As mensagens da usuária aparecem como "Você"/"You" ou pelo nome dela; deduza pelo contexto.';
+    const system = `Você lê conversas exportadas do WhatsApp (em português) e encontra o que a usuária precisa fazer.
+${contextLine(data.today, data.now)}
+${who}
+Procure:
+- pedidos feitos a ela ("consegue me mandar...", "preciso que você...", "pode ver...");
+- coisas que ela prometeu ("vou mandar", "deixa comigo", "amanhã eu vejo", "te aviso");
+- compromissos marcados com dia/hora (reunião, consulta, entrega) → tarefa com date e time;
+- contas, pagamentos ou documentos que ela precisa enviar.
+Ignore conversa social, memes, bom dia, e coisas que outra pessoa ficou de fazer, e demandas que já aparecem resolvidas depois na conversa ("enviado", "feito", "obrigada, recebi").
+Para cada demanda: título curto começando com verbo; "taskKind" "work" se for de trabalho, senão "personal"; prazo dito vira "date" (sem prazo: hoje se urgente, senão o próximo dia útil); "notes" com quem pediu e em qual conversa, em 1 frase.
+Responda APENAS com JSON: {"items":[...]} usando o formato de tarefa:
+{"kind":"task","title":string,"date":"YYYY-MM-DD","time":"HH:MM"|null,"priority":"Alta"|"Média"|"Baixa","taskKind":"work"|"personal","notes":string|null}`;
+    const content = data.chats.map((c) => `### Conversa: ${c.name}\n${c.text}`).join("\n\n").slice(0, 300_000);
+    const res = await askJson<{ items?: Proposal[] }>({ system, content, maxTokens: 3000 });
+    return { items: Array.isArray(res.items) ? res.items.filter((i) => i.kind === "task") : [] };
+  });
