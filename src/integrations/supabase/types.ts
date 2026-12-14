@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -22,6 +22,7 @@ export type Database = {
           litros: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -49,6 +50,7 @@ export type Database = {
           user_id: string
           valor_total: number
         }
+        ComputedFields: never
         Insert: {
           categoria?: string | null
           created_at?: string
@@ -75,7 +77,7 @@ export type Database = {
         Row: {
           basal: number
           created_at: string
-          current_book: Json
+          current_book: NonNullable<Json>
           meta_agua: number
           meta_calorias: number
           meta_paginas: number
@@ -87,12 +89,13 @@ export type Database = {
           updated_at: string
           user_id: string
           work_time: string
-          work_times: Json
+          work_times: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           basal?: number
           created_at?: string
-          current_book?: Json
+          current_book?: NonNullable<Json>
           meta_agua?: number
           meta_calorias?: number
           meta_paginas?: number
@@ -104,12 +107,12 @@ export type Database = {
           updated_at?: string
           user_id: string
           work_time?: string
-          work_times?: Json
+          work_times?: NonNullable<Json>
         }
         Update: {
           basal?: number
           created_at?: string
-          current_book?: Json
+          current_book?: NonNullable<Json>
           meta_agua?: number
           meta_calorias?: number
           meta_paginas?: number
@@ -121,9 +124,57 @@ export type Database = {
           updated_at?: string
           user_id?: string
           work_time?: string
-          work_times?: Json
+          work_times?: NonNullable<Json>
         }
         Relationships: []
+      }
+      despesas_casa: {
+        Row: {
+          created_at: string
+          data: string
+          descricao: string
+          gasto_id: string | null
+          id: string
+          minha_parte_pct: number
+          pago_por: string
+          tipo: string
+          user_id: string
+          valor_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: string
+          descricao: string
+          gasto_id?: string | null
+          id?: string
+          minha_parte_pct?: number
+          pago_por: string
+          tipo?: string
+          user_id: string
+          valor_total: number
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          descricao?: string
+          gasto_id?: string | null
+          id?: string
+          minha_parte_pct?: number
+          pago_por?: string
+          tipo?: string
+          user_id?: string
+          valor_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "despesas_casa_gasto_id_fkey"
+            columns: ["gasto_id"]
+            isOneToOne: false
+            referencedRelation: "gastos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       financas_mes: {
         Row: {
@@ -135,6 +186,7 @@ export type Database = {
           salario: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: number
           created_at?: string
@@ -165,6 +217,7 @@ export type Database = {
           user_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           categoria?: string | null
           created_at?: string
@@ -194,6 +247,7 @@ export type Database = {
           user_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           categoria?: string | null
           created_at?: string
@@ -220,6 +274,7 @@ export type Database = {
           paginas_lidas: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -246,6 +301,7 @@ export type Database = {
           tipo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           alimento: string
           calorias?: number
@@ -280,6 +336,7 @@ export type Database = {
           titulo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           concluida?: boolean
           created_at?: string
@@ -317,6 +374,7 @@ export type Database = {
           titulo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -352,6 +410,7 @@ export type Database = {
           titulo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_fim?: string | null
@@ -399,6 +458,7 @@ export type Database = {
           modalidade: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           calorias_gastas?: number | null
           concluido?: boolean
@@ -440,6 +500,7 @@ export type Database = {
           skipped_dates: string[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           calorias_gastas?: number | null
           created_at?: string

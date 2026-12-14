@@ -85,11 +85,17 @@ export function useHouseActions() {
   }) {
     if (!user) return;
     const share = myShare(input);
-    // Sua parte entra nos gastos pessoais, na categoria Casa.
-    const gastoId =
-      share > 0
-        ? actions.addExpense(input.data, { desc: `🏠 ${input.descricao}`, amount: share, category: "Casa" })
-        : undefined;
+    // Sua parte entra nos gastos pessoais, na categoria Casa. A gravação é
+    // esperada: a linha da casa referencia esse gasto por gasto_id.
+    let gastoId: string | undefined;
+    if (share > 0) {
+      gastoId = await actions.addExpenseAwaited(input.data, {
+        desc: `🏠 ${input.descricao}`,
+        amount: share,
+        category: "Casa",
+      });
+      if (!gastoId) return;
+    }
     const { error } = await table().insert({ ...input, tipo: "despesa", user_id: user.id, gasto_id: gastoId ?? null });
     if (error) {
       if (gastoId) actions.removeExpense(input.data, gastoId);

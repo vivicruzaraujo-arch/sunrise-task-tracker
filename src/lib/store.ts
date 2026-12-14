@@ -999,6 +999,32 @@ export const actions = {
       .then(({ error }) => error && toastErr("Adicionar gasto", error));
     return id;
   },
+
+  /** Igual a addExpense, mas espera a gravação no banco antes de devolver o id. */
+  async addExpenseAwaited(
+    key: string,
+    e: Omit<Expense, "id">,
+  ): Promise<string | undefined> {
+    const u = uid();
+    if (!u) return;
+    const id = crypto.randomUUID();
+    mutateLocal(() => {
+      ensureDay(key).expenses.push({ ...e, id });
+    });
+    const { error } = await supabase.from("gastos").insert({
+      id,
+      user_id: u,
+      descricao: e.desc,
+      valor: e.amount,
+      categoria: e.category,
+      data: key,
+    });
+    if (error) {
+      toastErr("Adicionar gasto", error);
+      return undefined;
+    }
+    return id;
+  },
   removeExpense(key: string, id: string) {
     mutateLocal(() => {
       const d = ensureDay(key);
