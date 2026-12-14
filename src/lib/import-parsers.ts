@@ -50,6 +50,14 @@ export interface BankTx {
   date: string; // YYYY-MM-DD
   description: string;
   amount: number; // positivo = gasto
+  method?: "pix" | "credito" | "debito";
+}
+
+function guessMethod(desc: string, isCard: boolean): BankTx["method"] {
+  if (isCard) return "credito";
+  if (/\bpix\b/i.test(desc)) return "pix";
+  if (/d[eé]bito|compra no cart/i.test(desc)) return "debito";
+  return undefined;
 }
 
 export async function readStatement(file: File): Promise<BankTx[]> {
@@ -58,7 +66,8 @@ export async function readStatement(file: File): Promise<BankTx[]> {
   if (text.includes("�")) text = new TextDecoder("windows-1252").decode(buf);
   const name = file.name.toLowerCase();
   const txs = name.endsWith(".ofx") || /<OFX>/i.test(text) ? parseOfx(text) : parseCsv(text);
-  return txs.filter((t) => t.amount > 0 && t.date && t.description);
+  // amount > 0 = saída (gasto); amount < 0 = entrada de dinheiro
+  return txs.filter((t) => t.amount !== 0 && !Number.isNaN(t.amount) && t.date && t.description);
 }
 
 export function parseOfx(ofx: string): BankTx[] {
@@ -77,6 +86,7 @@ export function parseOfx(ofx: string): BankTx[] {
       date: d.length >= 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : "",
       description: desc,
       amount: isCard ? (amt < 0 ? Math.abs(amt) : -amt) : -amt,
+      method: guessMethod(desc, isCard),
     };
   });
 }
@@ -138,10 +148,12 @@ export function parseCsv(text: string): BankTx[] {
   return lines.slice(1).map((l) => {
     const c = splitCsvLine(l, sep);
     const v = toNumber(c[iAmt] ?? "");
+    const description = (c[iDesc] ?? "").trim();
     return {
       date: toIsoDate(c[iDate] ?? ""),
-      description: (c[iDesc] ?? "").trim(),
+      description,
       amount: isCardStyle ? v : -v,
+      method: guessMethod(description, isCardStyle),
     };
   });
 }

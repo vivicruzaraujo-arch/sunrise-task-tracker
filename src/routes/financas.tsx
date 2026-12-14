@@ -18,11 +18,14 @@ import {
   useAllDays,
   actions,
   EXPENSE_CATEGORIES,
+  PAYMENT_METHODS,
   type ExpenseCategory,
+  type PaymentMethod,
   type FixedExpense,
   type Installment,
 } from "@/lib/store";
 import { categoryIcon } from "@/components/sections/FinanceSection";
+import { incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
 
 
 export const Route = createFileRoute("/financas")({
@@ -54,11 +57,25 @@ function FinancePage() {
   const today = now.getDate();
 
   const monthExpenses = useMemo(() => {
-    const out: { date: string; amount: number; desc: string; category: string }[] = [];
+    const out: {
+      id: string;
+      date: string;
+      amount: number;
+      desc: string;
+      category: string;
+      method?: PaymentMethod;
+    }[] = [];
     for (const [k, d] of Object.entries(days)) {
       if (!k.startsWith(ym)) continue;
       for (const e of d.expenses) {
-        out.push({ date: k, amount: Number(e.amount) || 0, desc: e.desc, category: e.category || "Outros" });
+        out.push({
+          id: e.id,
+          date: k,
+          amount: Number(e.amount) || 0,
+          desc: e.desc,
+          category: e.category || "Outros",
+          method: e.method,
+        });
       }
     }
     return out;
@@ -103,9 +120,16 @@ function FinancePage() {
     return currentIdx - startIdx + 1 <= it.installments;
   });
 
+  const { entries: incomeEntries, missingTable: incomeTableMissing } = useIncomeEntries();
+  const monthIncome = incomeEntries
+    .filter((e) => e.date.startsWith(ym))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const extractIncome = monthIncome.reduce((s, e) => s + e.amount, 0);
+  const incomeTotal = settings.income + extractIncome;
+
   const disposable = Math.max(
     0,
-    settings.income - settings.saved - fixedTotal - installmentsMonthTotal,
+    incomeTotal - settings.saved - fixedTotal - installmentsMonthTotal,
   );
 
   const perDay = dim > 0 ? disposable / dim : 0;
@@ -280,7 +304,7 @@ function FinancePage() {
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <KPI
             label="Ganhei"
-            value={`R$ ${settings.income.toFixed(2)}`}
+            value={`R$ ${incomeTotal.toFixed(2)}`}
             icon={<TrendingUp size={14} />}
             color="var(--teal-deep)"
           />
@@ -317,6 +341,11 @@ function FinancePage() {
                 <span className="text-xs uppercase tracking-wide text-muted-foreground">
                   Quanto ganhei (R$)
                 </span>
+                {extractIncome > 0 && (
+                  <span className="block text-xs text-muted-foreground mt-0.5">
+                    Além disso, R$ {extractIncome.toFixed(2)} vieram do extrato. Digite aqui só o que não está lá.
+                  </span>
+                )}
                 <input
                   type="number"
                   step="0.01"
@@ -553,6 +582,49 @@ function FinancePage() {
         </section>
 
 
+        {/* Entradas do mês */}
+        <section className="card-base border-l-teal-deep p-5 md:p-6 mt-5">
+          <header className="flex items-center justify-between mb-4">
+            <h2 className="font-serif text-xl md:text-2xl">Entradas do mês</h2>
+            <span className="text-sm font-medium text-[color:var(--matcha-deep)]">
+              + R$ {extractIncome.toFixed(2)}
+            </span>
+          </header>
+          {incomeTableMissing ? (
+            <p className="text-sm text-muted-foreground">
+              Falta um passo no Lovable: peça no chat “aplique a migration entradas da pasta supabase/migrations”.
+            </p>
+          ) : monthIncome.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Envie seu extrato pelo botão do microfone (aba <strong>Extrato</strong>) ou diga “recebi 500 de freela”.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border max-h-72 overflow-y-auto" data-no-swipe>
+              {monthIncome.map((e) => (
+                <li key={e.id} className="group flex items-center gap-3 py-2.5 text-sm">
+                  <span className="text-xs text-muted-foreground w-12 tabular-nums shrink-0">
+                    {e.date.slice(8, 10)}/{e.date.slice(5, 7)}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate">{e.desc}</p>
+                    <p className="text-xs text-muted-foreground">{incomeLabel(e.type)}</p>
+                  </div>
+                  <span className="font-medium whitespace-nowrap text-[color:var(--matcha-deep)]">
+                    + R$ {e.amount.toFixed(2)}
+                  </span>
+                  <button
+                    onClick={() => removeIncome(e.id)}
+                    className="p-2 -m-1 rounded-full text-muted-foreground hover:text-destructive can-hover:opacity-0 can-hover:group-hover:opacity-100"
+                    aria-label={`Remover ${e.desc}`}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         {/* Gastos do mês */}
         <section className="card-base border-l-teal p-5 md:p-6 mt-5">
           <header className="flex items-center justify-between mb-4">
@@ -562,28 +634,91 @@ function FinancePage() {
               {monthExpenses.length === 1 ? "" : "s"}
             </span>
           </header>
+          {monthExpenses.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {[...PAYMENT_METHODS, { key: undefined, label: "Não informado" }].map((m) => {
+                const total = monthExpenses
+                  .filter((e) => e.method === m.key)
+                  .reduce((sum, e) => sum + e.amount, 0);
+                if (!total) return null;
+                return (
+                  <span
+                    key={m.label}
+                    className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground"
+                  >
+                    {m.label}: <b className="text-foreground">R$ {total.toFixed(2)}</b>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {monthExpenses.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Registre seus gastos diários na aba <strong>Hoje</strong>.
             </p>
           ) : (
-            <ul className="divide-y divide-border max-h-72 overflow-y-auto">
+            <ul className="divide-y divide-border max-h-[28rem] overflow-y-auto" data-no-swipe>
               {[...monthExpenses]
                 .sort((a, b) => (a.date < b.date ? 1 : -1))
-                .map((e, i) => (
-                  <li
-                    key={i}
-                    className="flex items-center gap-3 py-2 text-sm"
-                  >
-                    <span className="text-xs text-muted-foreground w-16 tabular-nums">
-                      {e.date.slice(8, 10)}/{e.date.slice(5, 7)}
-                    </span>
-                    <span className="flex-1 truncate">{e.desc}</span>
-                    <span className="font-medium">
-                      R$ {e.amount.toFixed(2)}
-                    </span>
-                  </li>
-                ))}
+                .map((e) => {
+                  const Icon = categoryIcon(e.category as ExpenseCategory);
+                  return (
+                    <li key={e.id} className="group flex items-center gap-3 py-2.5 text-sm">
+                      <span className="text-xs text-muted-foreground w-12 tabular-nums shrink-0">
+                        {e.date.slice(8, 10)}/{e.date.slice(5, 7)}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="truncate">{e.desc}</p>
+                        <label className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[color:var(--matcha-pale)] pl-2 pr-1 py-0.5 text-xs text-[color:var(--matcha-deep)]">
+                          <Icon size={12} />
+                          <select
+                            value={e.category}
+                            onChange={(ev) =>
+                              actions.updateExpense(e.date, e.id, {
+                                category: ev.target.value as ExpenseCategory,
+                              })
+                            }
+                            className="bg-transparent outline-none cursor-pointer pr-1"
+                            aria-label={`Categoria de ${e.desc}`}
+                          >
+                            {EXPENSE_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="mt-1 ml-1.5 inline-flex items-center rounded-full bg-[color:var(--strawberry-pale)] px-2 py-0.5 text-xs text-[color:var(--strawberry)]">
+                          <select
+                            value={e.method ?? ""}
+                            onChange={(ev) =>
+                              actions.updateExpense(e.date, e.id, {
+                                method: (ev.target.value || undefined) as PaymentMethod | undefined,
+                              })
+                            }
+                            className="bg-transparent outline-none cursor-pointer"
+                            aria-label={`Forma de pagamento de ${e.desc}`}
+                          >
+                            <option value="">Como pagou?</option>
+                            {PAYMENT_METHODS.map((m) => (
+                              <option key={m.key} value={m.key}>
+                                {m.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <span className="font-medium whitespace-nowrap">R$ {e.amount.toFixed(2)}</span>
+                      <button
+                        onClick={() => actions.removeExpense(e.date, e.id)}
+                        className="p-2 -m-1 rounded-full text-muted-foreground hover:text-destructive can-hover:opacity-0 can-hover:group-hover:opacity-100"
+                        aria-label={`Remover ${e.desc}`}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </li>
+                  );
+                })}
             </ul>
           )}
         </section>

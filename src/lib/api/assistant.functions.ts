@@ -7,9 +7,10 @@ const CATEGORIES =
 
 const ITEM_SCHEMA = `Cada item da lista é UM destes formatos:
 {"kind":"task","title":string,"date":"YYYY-MM-DD","time":"HH:MM"|null,"priority":"Alta"|"Média"|"Baixa","taskKind":"work"|"personal","notes":string|null}
-{"kind":"expense","desc":string,"amount":number,"category":uma de [${CATEGORIES}],"date":"YYYY-MM-DD"}
+{"kind":"expense","desc":string,"amount":number,"category":uma de [${CATEGORIES}],"date":"YYYY-MM-DD","method":"pix"|"credito"|"debito"|"vale"|"dinheiro"|null}
 {"kind":"food","name":string,"kcal":number,"meal":"breakfast"|"lunch"|"snack"|"dinner","date":"YYYY-MM-DD"}
 {"kind":"water","liters":number,"date":"YYYY-MM-DD"}
+{"kind":"income","desc":string,"amount":number,"incomeType":"salario"|"pix_recebido"|"rendimento"|"reembolso"|"freela"|"beneficio"|"outros","date":"YYYY-MM-DD"}
 {"kind":"exercise","title":string,"kcal":number|null,"time":"HH:MM"|null,"date":"YYYY-MM-DD"}`;
 
 function contextLine(today: string, now: string) {
@@ -36,7 +37,9 @@ export const parseCapture = createServerFn({ method: "POST" })
 ${contextLine(data.today, data.now)}
 Regras:
 - "gastei/paguei/comprei X" → expense (valor em reais, número). Escolha a categoria mais provável.
+- Forma de pagamento ("method"): "no pix" → pix; "no cartão"/"no crédito"/"parcelado" → credito; "no débito" → debito; "no Caju"/"no VR"/"no vale"/"vale-refeição" → vale; "em dinheiro" → dinheiro. Se ela não disser, null.
 - "comi/almocei/jantei/tomei café..." → food, com estimativa realista de calorias de uma porção comum brasileira. Refeição pelo horário ou pela frase (café da manhã=breakfast, almoço=lunch, lanche=snack, jantar=dinner). Um item por alimento só se forem coisas bem diferentes; prato feito é um item só.
+- "recebi/caiu/entrou X", "me pagaram X" → income (dinheiro que entrou). Tipo: salário, Pix recebido, freela, rendimento, reembolso etc.
 - "bebi X ml/litros de água" → water (litros).
 - "treinei/corri/academia..." → exercise.
 - Qualquer coisa a fazer, lembrar, reunião, compromisso → task. "work" se for do trabalho, senão "personal". Datas relativas (amanhã, sexta) viram datas reais. Sem data = hoje.
@@ -142,14 +145,17 @@ export const readStatementImages = createServerFn({ method: "POST" })
     const system = `Você lê prints (capturas de tela) de extratos de apps de banco e de cartões de benefício brasileiros (Caju, Flash, VR, Alelo, Pluxee, Nubank etc.).
 Hoje é ${data.today}. Datas como "Hoje", "Ontem", "12 dez" ou "12/12" devem virar datas completas YYYY-MM-DD (se o mês for depois do mês atual, é do ano passado).
 Regras:
-- Liste SOMENTE compras/pagamentos/saídas. Ignore créditos, depósitos de benefício, recargas, estornos, transferências entre carteiras do próprio app e saldos.
+- Liste compras/pagamentos/saídas com "direction":"saida".
+- Liste também as ENTRADAS de dinheiro com "direction":"entrada" e um "incomeType" (salario, freela, pix_recebido, rendimento, reembolso, beneficio, transferencia_propria, estorno, pagamento_fatura). Recarga/crédito de benefício é "beneficio".
+- Ignore saldos e transferências entre carteiras do próprio app.
 - Se vários prints mostrarem a mesma compra (mesma data, valor e estabelecimento), liste uma vez só.
 - "amount" é o valor positivo em reais (número, ponto como separador decimal).
 - "label" é um nome curto e legível do estabelecimento.
 - "category" é uma de: ${CATEGORIES}.
 - "source" é o nome do app/cartão que aparece no print (ex.: "Caju"), ou null se não der para saber.
 - Se não der para ler a data de uma compra, use a data da compra anterior na lista.
-Responda APENAS com JSON: {"items":[{"date":"YYYY-MM-DD","label":string,"amount":number,"category":string,"source":string|null}]}`;
+- "method": "vale" para apps de benefício (Caju, Flash, VR, Alelo, Pluxee); em banco, "pix" se a linha disser Pix, "credito" se for fatura/cartão de crédito, "debito" se for compra no débito; senão null.
+Responda APENAS com JSON: {"items":[{"direction":"saida"|"entrada","date":"YYYY-MM-DD","label":string,"amount":number,"category":string|null,"source":string|null,"method":string|null,"incomeType":string|null}]}`;
     const content = [
       ...data.images.map((img) => ({
         type: "image" as const,
@@ -158,7 +164,54 @@ Responda APENAS com JSON: {"items":[{"date":"YYYY-MM-DD","label":string,"amount"
       { type: "text" as const, text: "Extraia as compras destes prints." },
     ];
     const res = await askJson<{
-      items: Array<{ date: string; label: string; amount: number; category: string; source: string | null }>;
+      items: Array<{
+        date: string;
+        label: string;
+        amount: number;
+        category: string;
+        source: string | null;
+        method: string | null;
+        direction?: "saida" | "entrada";
+        incomeType?: string | null;
+      }>;
     }>({ system, content, maxTokens: 4000 });
+    return { items: Array.isArray(res.items) ? res.items : [] };
+  });
+
+// ---------------------------------------------------------------------------
+// 5) Entradas do extrato: separa ganho de verdade de transferências e estornos
+// ---------------------------------------------------------------------------
+const CREDIT_RULES = `Para cada ENTRADA de dinheiro num extrato brasileiro, decida o tipo e se conta como ganho:
+- "salario": salário, pagamento da empresa, folha, pró-labore, 13º, férias → isIncome true
+- "freela": serviço prestado, nota fiscal, cliente → isIncome true
+- "pix_recebido": Pix ou TED de outra pessoa → isIncome true
+- "rendimento": rendimento, juros, dividendos, resgate com lucro → isIncome true
+- "reembolso": reembolso de despesa, alguém pagando a parte de uma conta → isIncome true
+- "beneficio": crédito de vale/benefício (Caju, VR, Alelo, Flash) → isIncome false
+- "transferencia_propria": entre contas da própria pessoa (mesmo nome dela, "transferência entre contas", resgate de investimento/caixinha/porquinho, aplicação) → isIncome false
+- "estorno": estorno, devolução de compra, cashback → isIncome false
+- "pagamento_fatura": "pagamento recebido" em fatura de cartão → isIncome false
+Também devolva "label": um nome curto e legível (ex.: "Salário · Empresa X", "Pix de Maria").`;
+
+export const classifyCredits = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      descriptions: z.array(z.string().max(200)).min(1).max(300),
+      myName: z.string().max(120).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const who = data.myName?.trim()
+      ? `A dona do extrato se chama "${data.myName.trim()}": dinheiro vindo dela mesma é transferencia_propria.`
+      : "";
+    const system = `${CREDIT_RULES}
+${who}
+Responda APENAS com JSON: {"items":[{"type":string,"isIncome":boolean,"label":string}]} na MESMA ordem e quantidade da entrada.`;
+    const res = await askJson<{ items: Array<{ type: string; isIncome: boolean; label: string }> }>({
+      system,
+      content: JSON.stringify(data.descriptions),
+      maxTokens: 5000,
+    });
     return { items: Array.isArray(res.items) ? res.items : [] };
   });

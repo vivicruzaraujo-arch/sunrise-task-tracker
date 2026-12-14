@@ -16,9 +16,23 @@ import {
 import {
   actions,
   EXPENSE_CATEGORIES,
+  PAYMENT_METHODS,
+  paymentLabel,
   type Expense,
   type ExpenseCategory,
+  type PaymentMethod,
 } from "@/lib/store";
+
+const LAST_METHOD_KEY = "rotina.ultimaFormaPagamento";
+function lastMethod(): PaymentMethod {
+  try {
+    const v = localStorage.getItem(LAST_METHOD_KEY) as PaymentMethod | null;
+    if (v && PAYMENT_METHODS.some((p) => p.key === v)) return v;
+  } catch {
+    /* sem armazenamento */
+  }
+  return "pix";
+}
 import { SectionCard } from "../SectionCard";
 
 export const CATEGORY_ICONS: Record<
@@ -52,6 +66,9 @@ export function FinanceSection({
   const [desc, setDesc] = useState("");
   const [amount, setAmount] = useState("");
   const [cat, setCat] = useState<ExpenseCategory>("Alimentação");
+  const [method, setMethod] = useState<PaymentMethod>(() =>
+    typeof window === "undefined" ? "pix" : lastMethod(),
+  );
 
   const total = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
@@ -61,7 +78,13 @@ export function FinanceSection({
       desc: desc.trim(),
       amount: Number(amount) || 0,
       category: cat,
+      method,
     });
+    try {
+      localStorage.setItem(LAST_METHOD_KEY, method);
+    } catch {
+      /* sem armazenamento */
+    }
     setDesc("");
     setAmount("");
   }
@@ -92,7 +115,10 @@ export function FinanceSection({
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{e.desc}</p>
-                <p className="text-xs text-muted-foreground">{e.category}</p>
+                <p className="text-xs text-muted-foreground">
+                  {e.category}
+                  {e.method && <> · {paymentLabel(e.method)}</>}
+                </p>
               </div>
               <span className="text-sm font-medium">R$ {e.amount.toFixed(2)}</span>
               <button
@@ -106,12 +132,12 @@ export function FinanceSection({
         })}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_120px_auto_auto] gap-2">
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-[1fr_110px_auto_auto_auto] gap-2">
         <input
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
           placeholder="Descrição"
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="col-span-2 sm:col-span-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <input
           type="number"
@@ -128,6 +154,18 @@ export function FinanceSection({
         >
           {EXPENSE_CATEGORIES.map((c) => (
             <option key={c}>{c}</option>
+          ))}
+        </select>
+        <select
+          value={method}
+          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+          aria-label="Forma de pagamento"
+          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
+        >
+          {PAYMENT_METHODS.map((m) => (
+            <option key={m.key} value={m.key}>
+              {m.label}
+            </option>
           ))}
         </select>
         <button

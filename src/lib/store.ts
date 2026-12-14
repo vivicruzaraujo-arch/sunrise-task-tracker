@@ -80,11 +80,23 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Casa",
   "Outros",
 ];
+export type PaymentMethod = "pix" | "credito" | "debito" | "vale" | "dinheiro";
+export const PAYMENT_METHODS: { key: PaymentMethod; label: string }[] = [
+  { key: "pix", label: "Pix" },
+  { key: "credito", label: "Crédito" },
+  { key: "debito", label: "Débito" },
+  { key: "vale", label: "Vale (Caju)" },
+  { key: "dinheiro", label: "Dinheiro" },
+];
+export function paymentLabel(m?: PaymentMethod) {
+  return PAYMENT_METHODS.find((p) => p.key === m)?.label;
+}
 export interface Expense {
   id: string;
   desc: string;
   amount: number;
   category: ExpenseCategory;
+  method?: PaymentMethod;
 }
 export interface ReadingDay {
   pages: number;
@@ -442,6 +454,9 @@ async function hydrate(userId: string) {
         desc: g.descricao,
         amount: Number(g.valor),
         category: (g.categoria as ExpenseCategory) ?? "Outros",
+        method: ((g as { forma_pagamento?: string | null }).forma_pagamento ?? undefined) as
+          | PaymentMethod
+          | undefined,
       });
     }
     for (const a of agua.data ?? []) {
@@ -584,6 +599,27 @@ async function persistCurrentBook(book: Settings["currentBook"]) {
 // ============================================================================
 // ACTIONS
 // ============================================================================
+
+/**
+ * Grava um gasto. Se a coluna forma_pagamento ainda não existir no banco
+ * (migration não aplicada), grava sem ela para nada se perder.
+ */
+async function insertGasto(row: {
+  id: string;
+  user_id: string;
+  descricao: string;
+  valor: number;
+  categoria: string;
+  data: string;
+  forma_pagamento?: PaymentMethod;
+}) {
+  const first = await supabase.from("gastos").insert(row as never);
+  if (first.error && row.forma_pagamento && /forma_pagamento/i.test(first.error.message)) {
+    const { forma_pagamento: _omit, ...rest } = row;
+    return supabase.from("gastos").insert(rest);
+  }
+  return first;
+}
 
 export const actions = {
   // ---------- Tasks ----------
@@ -986,17 +1022,15 @@ export const actions = {
     mutateLocal(() => {
       ensureDay(key).expenses.push({ ...e, id });
     });
-    supabase
-      .from("gastos")
-      .insert({
-        id,
-        user_id: u,
-        descricao: e.desc,
-        valor: e.amount,
-        categoria: e.category,
-        data: key,
-      })
-      .then(({ error }) => error && toastErr("Adicionar gasto", error));
+    insertGasto({
+      id,
+      user_id: u,
+      descricao: e.desc,
+      valor: e.amount,
+      categoria: e.category,
+      data: key,
+      ...(e.method ? { forma_pagamento: e.method } : {}),
+    }).then(({ error }) => error && toastErr("Adicionar gasto", error));
     return id;
   },
 
@@ -1011,19 +1045,41 @@ export const actions = {
     mutateLocal(() => {
       ensureDay(key).expenses.push({ ...e, id });
     });
-    const { error } = await supabase.from("gastos").insert({
+    const { error } = await insertGasto({
       id,
       user_id: u,
       descricao: e.desc,
       valor: e.amount,
       categoria: e.category,
       data: key,
+      ...(e.method ? { forma_pagamento: e.method } : {}),
     });
     if (error) {
       toastErr("Adicionar gasto", error);
       return undefined;
     }
     return id;
+  },
+  updateExpense(key: string, id: string, patch: Partial<Omit<Expense, "id">>) {
+    mutateLocal(() => {
+      const d = ensureDay(key);
+      d.expenses = d.expenses.map((x) => (x.id === id ? { ...x, ...patch } : x));
+    });
+    const row: { descricao?: string; valor?: number; categoria?: string; forma_pagamento?: string | null } = {};
+    if (patch.desc !== undefined) row.descricao = patch.desc;
+    if (patch.amount !== undefined) row.valor = patch.amount;
+    if (patch.category !== undefined) row.categoria = patch.category;
+    if ("method" in patch) row.forma_pagamento = patch.method ?? null;
+    supabase
+      .from("gastos")
+      .update(row as never)
+      .eq("id", id)
+      .then(({ error }) => {
+        if (!error) return;
+        if (/forma_pagamento/i.test(error.message)) {
+          toast.error("Falta aplicar a atualização do banco (forma de pagamento) no Lovable.");
+        } else toastErr("Editar gasto", error);
+      });
   },
   removeExpense(key: string, id: string) {
     mutateLocal(() => {

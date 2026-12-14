@@ -1,4 +1,15 @@
-import { actions, EXPENSE_CATEGORIES, getDay, type ExpenseCategory, type MealKey, type Priority } from "@/lib/store";
+import { addIncome, incomeLabel, safeIncomeType } from "@/lib/income";
+import {
+  actions,
+  EXPENSE_CATEGORIES,
+  getDay,
+  PAYMENT_METHODS,
+  paymentLabel,
+  type ExpenseCategory,
+  type MealKey,
+  type PaymentMethod,
+  type Priority,
+} from "@/lib/store";
 
 // Itens sugeridos pela IA (ou por um extrato) antes da usuária confirmar.
 export type Proposal =
@@ -11,9 +22,10 @@ export type Proposal =
       taskKind?: "work" | "personal";
       notes?: string | null;
     }
-  | { kind: "expense"; desc: string; amount: number; category?: string; date: string }
+  | { kind: "expense"; desc: string; amount: number; category?: string; date: string; method?: string | null }
   | { kind: "food"; name: string; kcal: number; meal?: MealKey; date: string }
   | { kind: "water"; liters: number; date: string }
+  | { kind: "income"; desc: string; amount: number; incomeType?: string; date: string }
   | { kind: "exercise"; title: string; kcal?: number | null; time?: string | null; date: string };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,6 +36,9 @@ export function safeDate(d: unknown, fallback: string): string {
 }
 function safeTime(t: unknown): string | undefined {
   return typeof t === "string" && TIME_RE.test(t) ? t : undefined;
+}
+export function safeMethod(m: unknown): PaymentMethod | undefined {
+  return PAYMENT_METHODS.some((p) => p.key === m) ? (m as PaymentMethod) : undefined;
 }
 export function safeCategory(c: unknown): ExpenseCategory {
   return EXPENSE_CATEGORIES.includes(c as ExpenseCategory) ? (c as ExpenseCategory) : "Outros";
@@ -49,6 +64,7 @@ export function applyProposal(p: Proposal, today: string) {
         desc: p.desc,
         amount: Math.abs(Number(p.amount) || 0),
         category: safeCategory(p.category),
+        method: safeMethod(p.method),
       });
       break;
     case "food":
@@ -58,6 +74,14 @@ export function applyProposal(p: Proposal, today: string) {
         meal: (["breakfast", "lunch", "snack", "dinner"] as MealKey[]).includes(p.meal as MealKey)
           ? (p.meal as MealKey)
           : mealByHour(),
+      });
+      break;
+    case "income":
+      addIncome({
+        desc: p.desc,
+        amount: Math.abs(Number(p.amount) || 0),
+        type: safeIncomeType(p.incomeType),
+        date,
       });
       break;
     case "water": {
@@ -102,9 +126,19 @@ export function describeProposal(p: Proposal): { tag: string; text: string; deta
         detail: [when(p.date), p.time, p.priority].filter(Boolean).join(" · ") + (p.notes ? ` — ${p.notes}` : ""),
       };
     case "expense":
-      return { tag: "Gasto", text: `${p.desc} · ${brl(Number(p.amount) || 0)}`, detail: `${safeCategory(p.category)} · ${when(p.date)}` };
+      return {
+        tag: "Gasto",
+        text: `${p.desc} · ${brl(Number(p.amount) || 0)}`,
+        detail: [safeCategory(p.category), paymentLabel(safeMethod(p.method)), when(p.date)].filter(Boolean).join(" · "),
+      };
     case "food":
       return { tag: "Refeição", text: `${p.name} · ${Math.round(p.kcal)} kcal`, detail: `${MEAL_LABEL[p.meal ?? ""] ?? ""} · ${when(p.date)}` };
+    case "income":
+      return {
+        tag: "Entrada",
+        text: `${p.desc} · +${brl(Number(p.amount) || 0)}`,
+        detail: `${incomeLabel(p.incomeType)} · ${when(p.date)}`,
+      };
     case "water":
       return { tag: "Água", text: `+${p.liters} L`, detail: when(p.date) };
     case "exercise":
