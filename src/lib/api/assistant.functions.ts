@@ -1,0 +1,125 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { Proposal } from "@/lib/proposals";
+
+const CATEGORIES =
+  "Alimentação, Carro, Lazer, Saúde, Estudos, Fitness, Beleza, Casa, Outros";
+
+const ITEM_SCHEMA = `Cada item da lista é UM destes formatos:
+{"kind":"task","title":string,"date":"YYYY-MM-DD","time":"HH:MM"|null,"priority":"Alta"|"Média"|"Baixa","taskKind":"work"|"personal","notes":string|null}
+{"kind":"expense","desc":string,"amount":number,"category":uma de [${CATEGORIES}],"date":"YYYY-MM-DD"}
+{"kind":"food","name":string,"kcal":number,"meal":"breakfast"|"lunch"|"snack"|"dinner","date":"YYYY-MM-DD"}
+{"kind":"water","liters":number,"date":"YYYY-MM-DD"}
+{"kind":"exercise","title":string,"kcal":number|null,"time":"HH:MM"|null,"date":"YYYY-MM-DD"}`;
+
+function contextLine(today: string, now: string) {
+  return `Hoje é ${today} (dia da semana: ${new Date(today + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long" })}), agora são ${now}. Fuso: America/Sao_Paulo.`;
+}
+
+// ---------------------------------------------------------------------------
+// 1) Captura rápida: frase falada ou escrita (+ foto opcional de refeição)
+// ---------------------------------------------------------------------------
+export const parseCapture = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      text: z.string().max(4000),
+      today: z.string(),
+      now: z.string(),
+      image: z
+        .object({ mediaType: z.string(), base64: z.string().max(7_000_000) })
+        .optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const system = `Você é a assistente pessoal de uma agenda em português do Brasil. A usuária fala ou escreve de forma informal e você transforma em registros.
+${contextLine(data.today, data.now)}
+Regras:
+- "gastei/paguei/comprei X" → expense (valor em reais, número). Escolha a categoria mais provável.
+- "comi/almocei/jantei/tomei café..." → food, com estimativa realista de calorias de uma porção comum brasileira. Refeição pelo horário ou pela frase (café da manhã=breakfast, almoço=lunch, lanche=snack, jantar=dinner). Um item por alimento só se forem coisas bem diferentes; prato feito é um item só.
+- "bebi X ml/litros de água" → water (litros).
+- "treinei/corri/academia..." → exercise.
+- Qualquer coisa a fazer, lembrar, reunião, compromisso → task. "work" se for do trabalho, senão "personal". Datas relativas (amanhã, sexta) viram datas reais. Sem data = hoje.
+- Se houver foto de comida, identifique os alimentos e estime as calorias do que aparece.
+Responda APENAS com JSON: {"items":[...]}.
+${ITEM_SCHEMA}`;
+
+    const content: Array<
+      | { type: "text"; text: string }
+      | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
+    > = [];
+    if (data.image) {
+      content.push({
+        type: "image",
+        source: { type: "base64", media_type: data.image.mediaType, data: data.image.base64 },
+      });
+    }
+    content.push({ type: "text", text: data.text.trim() || "Registre a refeição da foto." });
+
+    const res = await askJson<{ items: Proposal[] }>({ system, content, maxTokens: 1500 });
+    return { items: Array.isArray(res.items) ? res.items : [] };
+  });
+
+// ---------------------------------------------------------------------------
+// 2) Reunião: transcrição do Teams → tarefas + resumo
+// ---------------------------------------------------------------------------
+export const extractMeeting = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      transcript: z.string().min(20).max(250_000),
+      myName: z.string().max(120).optional(),
+      today: z.string(),
+      now: z.string(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const who = data.myName?.trim()
+      ? `A usuária se chama "${data.myName.trim()}" (pode aparecer só o primeiro nome ou o nome completo na transcrição).`
+      : "Não sabemos o nome da usuária; inclua tarefas atribuídas a ela ou ao grupo e indique o responsável nas notas.";
+    const system = `Você lê transcrições de reuniões do Microsoft Teams (em português) e extrai o que a usuária precisa fazer.
+${contextLine(data.today, data.now)}
+${who}
+Regras:
+- Liste só ações concretas que cabem à usuária (ou que ela precisa acompanhar). Ignore conversa sem ação.
+- Título curto começando com verbo (ex.: "Enviar proposta revisada ao cliente").
+- Prazo dito na reunião vira "date"; sem prazo, use o próximo dia útil.
+- taskKind = "work". Prioridade pela urgência mencionada.
+- Em "notes", diga em 1 frase o contexto e quem pediu.
+Responda APENAS com JSON: {"title": título curto da reunião, "summary": resumo em até 5 frases, "decisions": [frases curtas], "items": [tarefas no formato abaixo]}
+${ITEM_SCHEMA}`;
+
+    const res = await askJson<{
+      title?: string;
+      summary?: string;
+      decisions?: string[];
+      items?: Proposal[];
+    }>({ system, content: data.transcript, maxTokens: 3000 });
+    return {
+      title: res.title ?? "Reunião",
+      summary: res.summary ?? "",
+      decisions: Array.isArray(res.decisions) ? res.decisions : [],
+      items: Array.isArray(res.items) ? res.items.filter((i) => i.kind === "task") : [],
+    };
+  });
+
+// ---------------------------------------------------------------------------
+// 3) Extrato/fatura: categoriza as transações já lidas no aparelho
+// ---------------------------------------------------------------------------
+export const categorizeTransactions = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({ descriptions: z.array(z.string().max(200)).min(1).max(400) }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const system = `Classifique cada descrição de compra de cartão/conta brasileira em UMA categoria: ${CATEGORIES}.
+Dicas: iFood, mercado, padaria, restaurante → Alimentação; posto, Uber, 99, estacionamento, Sem Parar → Carro; farmácia, clínica → Saúde; academia, Gympass/Wellhub → Fitness; salão, cosméticos → Beleza; streaming, cinema, viagem → Lazer; aluguel, luz, internet, móveis → Casa; cursos, livros → Estudos.
+Também devolva um nome curto e legível para cada uma (ex.: "IFD*RESTAURANTE XYZ" → "iFood · Restaurante XYZ").
+Responda APENAS com JSON: {"items":[{"category":string,"label":string}]} na MESMA ordem e quantidade da entrada.`;
+    const res = await askJson<{ items: Array<{ category: string; label: string }> }>({
+      system,
+      content: JSON.stringify(data.descriptions),
+      maxTokens: 6000,
+    });
+    return { items: Array.isArray(res.items) ? res.items : [] };
+  });

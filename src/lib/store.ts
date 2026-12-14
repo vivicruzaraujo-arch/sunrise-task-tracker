@@ -979,7 +979,7 @@ export const actions = {
   },
 
   // ---------- Expenses ----------
-  addExpense(key: string, e: Omit<Expense, "id">) {
+  addExpense(key: string, e: Omit<Expense, "id">): string | undefined {
     const u = uid();
     if (!u) return;
     const id = crypto.randomUUID();
@@ -997,6 +997,7 @@ export const actions = {
         data: key,
       })
       .then(({ error }) => error && toastErr("Adicionar gasto", error));
+    return id;
   },
   removeExpense(key: string, id: string) {
     mutateLocal(() => {

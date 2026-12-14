@@ -38,52 +38,68 @@
   --color-teal: var(--teal);
   --color-teal-soft: var(--teal-soft);
   --color-teal-deep: var(--teal-deep);
+  --color-matcha: var(--matcha);
+  --color-matcha-deep: var(--matcha-deep);
+  --color-strawberry: var(--strawberry);
 
-  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+  --font-serif: "Bodoni Moda", "Playfair Display", ui-serif, Georgia, serif;
+  --font-script: "Pinyon Script", "Bodoni Moda", cursive;
+  --font-display: "Italiana", "Bodoni Moda", serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 1rem;
 
-  --background: oklch(0.985 0.004 90);          /* #FAFAF7 */
-  --foreground: oklch(0.18 0 0);                /* #1A1A1A */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0 0);
+  /* ── Matcha & Strawberry ─────────────────────────────── */
+  --cream: #FDF8EC;
+  --matcha-deep: #4E6B3A;      /* verde escuro: títulos e texto de destaque */
+  --matcha: #8FA163;           /* verde matcha */
+  --matcha-soft: #C2CF97;      /* verde claro */
+  --matcha-pale: #E9EED9;      /* fundo verde bem suave */
+  --strawberry: #B85C72;       /* morango: ações principais */
+  --strawberry-soft: #EBB3C3;  /* rosa médio */
+  --strawberry-pale: #FBE4EB;  /* fundo rosa bem suave */
 
-  --primary: oklch(0.62 0.265 1.5);             /* #F70071 */
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.72 0.09 180);            /* #65BAA9 */
-  --secondary-foreground: oklch(1 0 0);
+  --background: var(--cream);
+  --foreground: #2F3A27;
+  --card: #FFFDF7;
+  --card-foreground: #2F3A27;
+  --popover: #FFFDF7;
+  --popover-foreground: #2F3A27;
 
-  --muted: oklch(0.95 0.005 90);
-  --muted-foreground: oklch(0.45 0.01 90);
-  --accent: oklch(0.94 0.05 8);                 /* light pink accent */
-  --accent-foreground: oklch(0.18 0 0);
-  --destructive: oklch(0.6 0.24 27);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.9 0.01 90);
-  --input: oklch(0.92 0.01 90);
-  --ring: oklch(0.62 0.265 1.5);
+  --primary: var(--strawberry);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--matcha);
+  --secondary-foreground: #FFFFFF;
 
-  /* Brand palette */
-  --pink: oklch(0.62 0.265 1.5);                /* #F70071 */
-  --pink-soft: oklch(0.79 0.085 10);            /* #E99FAD */
-  --pink-bg: oklch(0.94 0.04 5);                /* #FFE3ED */
-  --teal: oklch(0.72 0.09 180);                 /* #65BAA9 */
-  --teal-soft: oklch(0.95 0.06 175);            /* #C4FCEF */
-  --teal-deep: oklch(0.52 0.06 180);            /* #4D8076 */
+  --muted: #F3EEDD;
+  --muted-foreground: #6F7562;
+  --accent: var(--strawberry-pale);
+  --accent-foreground: #2F3A27;
+  --destructive: #B4413C;
+  --destructive-foreground: #FFFFFF;
+  --border: #E7DFC8;
+  --input: #E7DFC8;
+  --ring: var(--strawberry-soft);
 
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.18 0 0);
-  --sidebar-primary: var(--pink);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: var(--pink-bg);
-  --sidebar-accent-foreground: oklch(0.18 0 0);
-  --sidebar-border: oklch(0.9 0.01 90);
-  --sidebar-ring: var(--pink);
+  /* Nomes antigos apontando para a nova paleta (o app inteiro usa estes) */
+  --pink: var(--strawberry);
+  --pink-soft: var(--strawberry-soft);
+  --pink-bg: var(--strawberry-pale);
+  --pink-light: var(--strawberry-pale);
+  --teal: var(--matcha);
+  --teal-soft: var(--matcha-pale);
+  --teal-deep: var(--matcha-deep);
+
+  --sidebar: #FFFDF7;
+  --sidebar-foreground: #2F3A27;
+  --sidebar-primary: var(--strawberry);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: var(--strawberry-pale);
+  --sidebar-accent-foreground: #2F3A27;
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--strawberry);
 }
 
 @layer base {
@@ -101,10 +117,20 @@
   }
 }
 
+@utility font-script {
+  font-family: var(--font-script);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
 @utility card-base {
   background-color: var(--color-card);
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.06);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 2px rgb(78 107 58 / 0.05), 0 6px 18px -10px rgb(184 92 114 / 0.18);
   border: 1px solid var(--color-border);
 }
 
@@ -128,4 +154,58 @@
 }
 @utility animate-check {
   animation: check-pop 220ms ease-out;
+}
+
+/* ── Virar a página (como num livro) ─────────────────────────── */
+.book {
+  perspective: 2200px;
+  perspective-origin: 50% 30%;
+}
+.book-page {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  position: relative;
+}
+.book-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 1.25rem;
+}
+.book-page.turn-next {
+  transform-origin: left center;
+  animation: page-in-next 560ms cubic-bezier(0.22, 0.7, 0.2, 1) backwards;
+}
+.book-page.turn-prev {
+  transform-origin: right center;
+  animation: page-in-prev 560ms cubic-bezier(0.22, 0.7, 0.2, 1) backwards;
+}
+.book-page.turn-next::after {
+  background: linear-gradient(90deg, rgb(78 107 58 / 0.22), transparent 45%);
+  animation: page-shade 560ms ease-out both;
+}
+.book-page.turn-prev::after {
+  background: linear-gradient(270deg, rgb(78 107 58 / 0.22), transparent 45%);
+  animation: page-shade 560ms ease-out both;
+}
+@keyframes page-in-next {
+  0% { transform: rotateY(-78deg); opacity: 0.3; }
+  60% { opacity: 1; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+@keyframes page-in-prev {
+  0% { transform: rotateY(78deg); opacity: 0.3; }
+  60% { opacity: 1; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+@keyframes page-shade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-page.turn-next,
+  .book-page.turn-prev,
+  .book-page::after { animation: none; }
 }

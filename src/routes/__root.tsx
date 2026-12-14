@@ -76,7 +76,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#FDF8EC" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Rotina" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { title: "Rotina — Daily Planner" },
       {
         name: "description",
@@ -92,14 +97,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Rotina — Daily Planner" },
-      { name: "description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
-      { property: "og:description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
-      { name: "twitter:description", content: "FlowState Planner is a daily routine tracker and planner with a modern, stylish design." },
       { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1adedb53-e0d0-404d-8659-3ee5e026db98/id-preview-038e1186--c7390106-4604-4ec6-8939-966729fdb9b9.lovable.app-1781635872725.png" },
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1adedb53-e0d0-404d-8659-3ee5e026db98/id-preview-038e1186--c7390106-4604-4ec6-8939-966729fdb9b9.lovable.app-1781635872725.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
         rel: "preconnect",
@@ -108,7 +113,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,500;0,600;1,500&family=Italiana&family=Pinyon+Script&family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap",
       },
     ],
   }),
@@ -120,7 +125,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <HeadContent />
       </head>
@@ -132,8 +137,18 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function useServiceWorker() {
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    // Não registra dentro do editor do Lovable (iframe) nem em desenvolvimento.
+    if (window.self !== window.top || import.meta.env.DEV) return;
+    navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("SW", err));
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useServiceWorker();
 
   return (
     <QueryClientProvider client={queryClient}>

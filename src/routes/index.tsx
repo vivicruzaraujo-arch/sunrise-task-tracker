@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { TasksSection } from "@/components/sections/TasksSection";
 import { HealthSection } from "@/components/sections/HealthSection";
 import { FoodSection } from "@/components/sections/FoodSection";
+import { BookPage } from "@/components/BookPage";
 import { FinanceSection } from "@/components/sections/FinanceSection";
 import { ReadingSection } from "@/components/sections/ReadingSection";
 import { WaterSection } from "@/components/sections/WaterSection";
@@ -49,7 +50,14 @@ function shiftKey(key: string, delta: number): string {
 }
 
 function TodayPage() {
-  const [dateKey, setDateKey] = useState(() => todayKey());
+  const [dateKey, setDateKeyRaw] = useState(() => todayKey());
+  const [turn, setTurn] = useState<"next" | "prev" | null>(null);
+  const setDateKey = (next: string | ((k: string) => string)) =>
+    setDateKeyRaw((cur) => {
+      const k = typeof next === "function" ? next(cur) : next;
+      if (k !== cur) setTurn(k > cur ? "next" : "prev");
+      return k;
+    });
   const day = useDay(dateKey);
   const settings = useSettings();
   const recurring = useRecurring();
@@ -79,6 +87,12 @@ function TodayPage() {
 
   return (
     <AppLayout>
+      <BookPage
+        pageKey={dateKey}
+        direction={turn}
+        onNext={() => setDateKey((k) => shiftKey(k, 1))}
+        onPrev={() => setDateKey((k) => shiftKey(k, -1))}
+      >
       <div className="max-w-5xl mx-auto px-5 md:px-10 py-8 md:py-12">
         <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
           <div className="min-w-0">
@@ -160,6 +174,7 @@ function TodayPage() {
           </div>
         </div>
       </div>
+      </BookPage>
     </AppLayout>
   );
 }

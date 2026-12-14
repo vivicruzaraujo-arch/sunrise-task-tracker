@@ -1,0 +1,440 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Camera, FileText, Loader2, Mic, MicOff, Receipt, Sparkles, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseCapture, extractMeeting, categorizeTransactions } from "@/lib/api/assistant.functions";
+import { applyProposal, describeProposal, safeCategory, type Proposal } from "@/lib/proposals";
+import { readStatement, readTranscript, type BankTx } from "@/lib/import-parsers";
+import { getDay, todayKey } from "@/lib/store";
+
+function nowHHMM() {
+  return new Date().toTimeString().slice(0, 5);
+}
+
+// ---------------------------------------------------------------------------
+// Ditado por voz (Chrome do Android tem reconhecimento em português grátis)
+// ---------------------------------------------------------------------------
+type SR = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+};
+
+function useDictation(onText: (t: string) => void) {
+  const [listening, setListening] = useState(false);
+  const rec = useRef<SR | null>(null);
+  const Ctor =
+    typeof window !== "undefined"
+      ? ((window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR })
+          .SpeechRecognition ??
+        (window as unknown as { webkitSpeechRecognition?: new () => SR }).webkitSpeechRecognition)
+      : undefined;
+
+  function start() {
+    if (!Ctor) {
+      toast.error("Seu navegador não tem ditado. Use o microfone do teclado.");
+      return;
+    }
+    const r = new Ctor();
+    r.lang = "pt-BR";
+    r.continuous = true;
+    r.interimResults = false;
+    r.onresult = (e) => {
+      let t = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript;
+      if (t) onText(t.trim());
+    };
+    r.onend = () => setListening(false);
+    r.onerror = (e) => {
+      if (e.error !== "no-speech") toast.error("Não consegui ouvir. Verifique a permissão do microfone.");
+    };
+    rec.current = r;
+    r.start();
+    setListening(true);
+  }
+  function stop() {
+    rec.current?.stop();
+    setListening(false);
+  }
+  useEffect(() => () => rec.current?.stop(), []);
+  return { listening, start, stop, supported: !!Ctor };
+}
+
+async function imageToBase64(file: File): Promise<{ mediaType: string; base64: string }> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const url = canvas.toDataURL("image/jpeg", 0.82);
+  return { mediaType: "image/jpeg", base64: url.split(",")[1] };
+}
+
+// ---------------------------------------------------------------------------
+// Lista de sugestões com caixinhas para confirmar
+// ---------------------------------------------------------------------------
+type Row = { p: Proposal; on: boolean; note?: string };
+
+function ReviewList({ rows, setRows, onSaved }: { rows: Row[]; setRows: (r: Row[]) => void; onSaved: () => void }) {
+  const today = todayKey();
+  const selected = rows.filter((r) => r.on).length;
+  if (!rows.length) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      <div className="max-h-[42vh] overflow-y-auto rounded-xl border border-border divide-y divide-border bg-card">
+        {rows.map((r, i) => {
+          const d = describeProposal(r.p);
+          return (
+            <label key={i} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-[color:var(--pink-bg)]/40">
+              <input
+                type="checkbox"
+                checked={r.on}
+                onChange={() => setRows(rows.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))}
+                className="mt-1 h-4 w-4 accent-[color:var(--strawberry)]"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[color:var(--matcha-pale)] text-[color:var(--matcha-deep)]">
+                    {d.tag}
+                  </span>
+                  {r.note && <span className="text-[10px] text-[color:var(--strawberry)]">{r.note}</span>}
+                </div>
+                <p className="text-sm mt-1 break-words">{d.text}</p>
+                {d.detail && <p className="text-xs text-muted-foreground mt-0.5 break-words">{d.detail}</p>}
+              </div>
+            </label>
+          );
+        })}
+      </div>
+      <button
+        disabled={!selected}
+        onClick={() => {
+          rows.filter((r) => r.on).forEach((r) => applyProposal(r.p, today));
+          toast.success(`${selected} ${selected === 1 ? "item salvo" : "itens salvos"} ✿`);
+          onSaved();
+        }}
+        className="w-full rounded-full py-3 text-sm font-medium text-white bg-[color:var(--strawberry)] disabled:opacity-40"
+      >
+        Salvar {selected} {selected === 1 ? "item" : "itens"}
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Aba 1: falar ou escrever
+// ---------------------------------------------------------------------------
+function CaptureTab({ onDone }: { onDone: () => void }) {
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const dict = useDictation((t) => setText((prev) => (prev ? prev + " " : "") + t));
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function organize() {
+    if (!text.trim() && !photo) return;
+    dict.stop();
+    setBusy(true);
+    try {
+      const image = photo ? await imageToBase64(photo) : undefined;
+      const res = await parseCapture({ data: { text, today: todayKey(), now: nowHHMM(), image } });
+      if (!res.items.length) toast("Não encontrei nada para registrar. Tente descrever de outro jeito.");
+      setRows(res.items.map((p) => ({ p, on: true })));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falhou. Tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={4}
+        placeholder={'Ex.: "gastei 42 no almoço no ifood, comi um poke de salmão, bebi 500ml de água e amanhã às 10h preciso ligar pro contador"'}
+        className="w-full rounded-xl border border-border bg-card p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--strawberry-soft)]"
+      />
+      {photo && (
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <Camera size={14} /> {photo.name}
+          <button onClick={() => setPhoto(null)} aria-label="Remover foto">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={dict.listening ? dict.stop : dict.start}
+          className={`flex-1 flex items-center justify-center gap-2 rounded-full py-3 text-sm border ${
+            dict.listening
+              ? "bg-[color:var(--strawberry)] text-white border-transparent animate-pulse"
+              : "border-[color:var(--matcha)] text-[color:var(--matcha-deep)]"
+          }`}
+        >
+          {dict.listening ? <MicOff size={16} /> : <Mic size={16} />}
+          {dict.listening ? "Parar" : "Falar"}
+        </button>
+        <button
+          onClick={() => fileRef.current?.click()}
+          className="flex items-center justify-center gap-2 rounded-full px-4 py-3 text-sm border border-[color:var(--matcha)] text-[color:var(--matcha-deep)]"
+        >
+          <Camera size={16} /> Foto do prato
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+        />
+      </div>
+      <button
+        onClick={organize}
+        disabled={busy || (!text.trim() && !photo)}
+        className="mt-3 w-full flex items-center justify-center gap-2 rounded-full py-3 text-sm font-medium text-white bg-[color:var(--matcha-deep)] disabled:opacity-40"
+      >
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+        Organizar para mim
+      </button>
+      <ReviewList
+        rows={rows}
+        setRows={setRows}
+        onSaved={() => {
+          setRows([]);
+          setText("");
+          setPhoto(null);
+          onDone();
+        }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Aba 2: reunião do Teams
+// ---------------------------------------------------------------------------
+const NAME_KEY = "rotina.meetingName";
+
+function MeetingTab({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState(() => (typeof localStorage !== "undefined" ? localStorage.getItem(NAME_KEY) ?? "" : ""));
+  const [transcript, setTranscript] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ title: string; summary: string; decisions: string[] } | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+
+  async function onFile(f?: File) {
+    if (!f) return;
+    try {
+      setTranscript(await readTranscript(f));
+      setFileName(f.name);
+    } catch {
+      toast.error("Não consegui ler esse arquivo. Baixe a transcrição do Teams em .docx ou .vtt.");
+    }
+  }
+
+  async function analyze() {
+    if (transcript.trim().length < 20) return;
+    localStorage.setItem(NAME_KEY, name);
+    setBusy(true);
+    try {
+      const res = await extractMeeting({
+        data: { transcript: transcript.slice(0, 250_000), myName: name, today: todayKey(), now: nowHHMM() },
+      });
+      setResult(res);
+      setRows(res.items.map((p) => ({ p, on: true })));
+      if (!res.items.length) toast("Nenhuma tarefa sua apareceu nessa reunião.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falhou. Tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">
+        No Teams: abra a reunião → <b>Resumo</b> → <b>Transcrição</b> → <b>Baixar</b> (.docx ou .vtt). Depois escolha o arquivo aqui.
+      </p>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Seu nome como aparece no Teams"
+        className="mt-3 w-full rounded-xl border border-border bg-card p-3 text-sm"
+      />
+      <label className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--matcha-soft)] p-5 text-sm text-[color:var(--matcha-deep)] cursor-pointer hover:bg-[color:var(--matcha-pale)]/50">
+        <FileText size={18} />
+        {fileName || "Escolher transcrição (.docx, .vtt, .txt)"}
+        <input type="file" accept=".docx,.vtt,.txt,text/vtt,text/plain" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      </label>
+      <details className="mt-2 text-xs text-muted-foreground">
+        <summary className="cursor-pointer">ou colar o texto</summary>
+        <textarea
+          value={transcript}
+          onChange={(e) => setTranscript(e.target.value)}
+          rows={4}
+          className="mt-2 w-full rounded-xl border border-border bg-card p-3 text-sm"
+        />
+      </details>
+      <button
+        onClick={analyze}
+        disabled={busy || transcript.trim().length < 20}
+        className="mt-3 w-full flex items-center justify-center gap-2 rounded-full py-3 text-sm font-medium text-white bg-[color:var(--matcha-deep)] disabled:opacity-40"
+      >
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+        Ver o que eu preciso fazer
+      </button>
+      {result && (
+        <div className="mt-4 rounded-xl bg-[color:var(--pink-bg)] p-4">
+          <p className="font-serif text-lg">{result.title}</p>
+          <p className="text-sm mt-1">{result.summary}</p>
+          {result.decisions.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
+              {result.decisions.map((d, i) => (
+                <li key={i}>{d}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <ReviewList
+        rows={rows}
+        setRows={setRows}
+        onSaved={() => {
+          setRows([]);
+          setResult(null);
+          setTranscript("");
+          setFileName("");
+          onDone();
+        }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Aba 3: extrato ou fatura
+// ---------------------------------------------------------------------------
+function alreadyLogged(tx: BankTx): boolean {
+  return (getDay(tx.date).expenses ?? []).some((e) => Math.abs(e.amount - tx.amount) < 0.01);
+}
+
+function StatementTab({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState("");
+  const [rows, setRows] = useState<Row[]>([]);
+
+  async function onFile(f?: File) {
+    if (!f) return;
+    setFileName(f.name);
+    setBusy(true);
+    try {
+      const txs = await readStatement(f);
+      if (!txs.length) {
+        toast("Não encontrei gastos nesse arquivo.");
+        return;
+      }
+      const cats = await categorizeTransactions({ data: { descriptions: txs.slice(0, 400).map((t) => t.description) } });
+      setRows(
+        txs.slice(0, 400).map((t, i) => {
+          const dup = alreadyLogged(t);
+          const isBillPayment = /pagamento.*fatura|pgto.*fatura|fatura.*cart/i.test(t.description);
+          return {
+            p: {
+              kind: "expense",
+              desc: cats.items[i]?.label || t.description,
+              amount: t.amount,
+              category: safeCategory(cats.items[i]?.category),
+              date: t.date,
+            },
+            on: !dup && !isBillPayment,
+            note: dup ? "já lançado" : isBillPayment ? "pagamento de fatura" : undefined,
+          };
+        }),
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui ler o arquivo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">
+        <b>Nubank:</b> no app, fatura → exportar (.csv) ou extrato → exportar. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b> pelo
+        internet banking. Gastos que você já lançou aparecem desmarcados.
+      </p>
+      <label className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--strawberry-soft)] p-5 text-sm text-[color:var(--strawberry)] cursor-pointer hover:bg-[color:var(--pink-bg)]/60">
+        {busy ? <Loader2 size={18} className="animate-spin" /> : <Receipt size={18} />}
+        {busy ? "Lendo e organizando…" : fileName || "Escolher extrato ou fatura (.csv, .ofx)"}
+        <input type="file" accept=".csv,.ofx,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      </label>
+      <ReviewList
+        rows={rows}
+        setRows={setRows}
+        onSaved={() => {
+          setRows([]);
+          setFileName("");
+          onDone();
+        }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Botão flutuante + janela
+// ---------------------------------------------------------------------------
+export function QuickCapture() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        aria-label="Anotar rápido"
+        className="fixed z-40 right-5 bottom-24 md:bottom-8 h-16 w-16 rounded-full grid place-items-center text-white shadow-lg shadow-[color:var(--strawberry)]/30 bg-[color:var(--strawberry)] hover:scale-105 active:scale-95 transition-transform"
+      >
+        <Mic size={26} />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-[color:var(--background)]">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">
+              <span className="text-[color:var(--matcha-deep)]">me </span>
+              <span className="font-script text-[color:var(--strawberry)] text-3xl">conta</span>
+            </DialogTitle>
+            <DialogDescription>Fale do seu jeito. Eu organizo e você só confirma.</DialogDescription>
+          </DialogHeader>
+          <Tabs defaultValue="capture">
+            <TabsList className="grid grid-cols-3 w-full rounded-full bg-[color:var(--matcha-pale)]">
+              <TabsTrigger value="capture" className="rounded-full">Anotar</TabsTrigger>
+              <TabsTrigger value="meeting" className="rounded-full">Reunião</TabsTrigger>
+              <TabsTrigger value="statement" className="rounded-full">Extrato</TabsTrigger>
+            </TabsList>
+            <TabsContent value="capture" className="mt-4">
+              <CaptureTab onDone={() => setOpen(false)} />
+            </TabsContent>
+            <TabsContent value="meeting" className="mt-4">
+              <MeetingTab onDone={() => setOpen(false)} />
+            </TabsContent>
+            <TabsContent value="statement" className="mt-4">
+              <StatementTab onDone={() => setOpen(false)} />
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

@@ -623,10 +623,10 @@ const PIE_COLORS = [
   "var(--pink-soft)",
   "var(--teal-deep)",
   "var(--teal-soft)",
-  "#b8004f",
-  "#8fcfc2",
-  "#f5b6c8",
-  "#2a5a52",
+  "var(--matcha-soft)",
+  "#8E3F55",
+  "#6E8A4C",
+  "#D98BA0",
 ];
 
 function CategoryPie({

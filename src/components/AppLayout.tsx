@@ -8,17 +8,20 @@ import {
   Timer,
   Wallet,
   LogOut,
+  HeartHandshake,
 } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useAuth, signOut } from "@/lib/auth";
 import { migrateLegacyIfNeeded } from "@/lib/legacy-migration";
 import { toast } from "sonner";
+import { QuickCapture } from "@/components/QuickCapture";
 
 const nav = [
   { to: "/", label: "Hoje", icon: Home },
   { to: "/semana", label: "Semana", icon: CalendarRange },
   { to: "/calendario", label: "Calendário", icon: CalendarDays },
   { to: "/financas", label: "Finanças", icon: Wallet },
+  { to: "/casa", label: "Casa", icon: HeartHandshake },
   { to: "/pomodoro", label: "Pomodoro", icon: Timer },
   { to: "/historico", label: "Histórico", icon: History },
   { to: "/configuracoes", label: "Configurações", icon: SettingsIcon },
@@ -28,6 +31,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const navIndex = (p: string) => nav.findIndex((n) => (n.to === "/" ? p === "/" : p.startsWith(n.to)));
+  const lastPath = useRef(pathname);
+  const routeTurn = useRef<"next" | "prev" | null>(null);
+  if (lastPath.current !== pathname) {
+    routeTurn.current = navIndex(pathname) >= navIndex(lastPath.current) ? "next" : "prev";
+    lastPath.current = pathname;
+  }
 
   useEffect(() => {
     if (!loading && !user) {
@@ -57,12 +67,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen w-full bg-background text-foreground">
       <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-border bg-card px-5 py-7 z-20">
         <Link to="/" className="block mb-10">
-          <h1 className="font-serif text-2xl leading-none">
-            <span className="text-[color:var(--pink)]">Rotina</span>
-            <span className="text-[color:var(--teal-deep)]">.</span>
+          <h1 className="leading-none">
+            <span className="font-script text-4xl text-[color:var(--strawberry)]">Rotina</span>
           </h1>
-          <p className="text-xs text-muted-foreground mt-1 tracking-wide uppercase">
-            Daily planner
+          <p className="font-display text-2xl text-[color:var(--matcha)] -mt-1 tracking-[0.12em]">
+            PLANNER
+          </p>
+          <p className="font-script text-sm text-[color:var(--strawberry)]/80 mt-1">
+            make everyday worth it!
           </p>
         </Link>
 
@@ -96,8 +108,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <LogOut size={18} />
             Sair
           </button>
-          <div className="rounded-lg bg-[color:var(--teal-soft)] p-4">
-            <p className="font-serif text-base text-[color:var(--teal-deep)]">
+          <div className="rounded-2xl bg-[color:var(--matcha-pale)] p-4">
+            <p className="font-serif italic text-base text-[color:var(--teal-deep)]">
               Pequenos passos.
             </p>
             <p className="text-xs text-[color:var(--teal-deep)]/80 mt-1">
@@ -107,7 +119,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="md:pl-60 pb-24 md:pb-0 min-h-screen">{children}</main>
+      <main className="md:pl-60 pb-24 md:pb-0 min-h-screen book overflow-x-hidden">
+        <div key={pathname} className={`book-page ${routeTurn.current ? `turn-${routeTurn.current}` : ""}`}>
+          {children}
+        </div>
+      </main>
+
+      <QuickCapture />
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border overflow-x-auto">
         <ul className="flex min-w-max">

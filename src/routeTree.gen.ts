@@ -14,6 +14,7 @@ import { Route as PomodoroRouteImport } from './routes/pomodoro'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
+import { Route as CasaRouteImport } from './routes/casa'
 import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
@@ -44,6 +45,11 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
   path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CasaRoute = CasaRouteImport.update({
+  id: '/casa',
+  path: '/casa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CalendarioRoute = CalendarioRouteImport.update({
   id: '/calendario',
   path: '/calendario',
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/calendario': typeof CalendarioRoute
+  '/casa': typeof CasaRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/calendario': typeof CalendarioRoute
+  '/casa': typeof CasaRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/calendario': typeof CalendarioRoute
+  '/casa': typeof CasaRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/calendario'
+    | '/casa'
     | '/configuracoes'
     | '/financas'
     | '/historico'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/calendario'
+    | '/casa'
     | '/configuracoes'
     | '/financas'
     | '/historico'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/calendario'
+    | '/casa'
     | '/configuracoes'
     | '/financas'
     | '/historico'
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   CalendarioRoute: typeof CalendarioRoute
+  CasaRoute: typeof CasaRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   FinancasRoute: typeof FinancasRoute
   HistoricoRoute: typeof HistoricoRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/configuracoes'
       fullPath: '/configuracoes'
       preLoaderRoute: typeof ConfiguracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/casa': {
+      id: '/casa'
+      path: '/casa'
+      fullPath: '/casa'
+      preLoaderRoute: typeof CasaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendario': {
@@ -228,6 +248,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   CalendarioRoute: CalendarioRoute,
+  CasaRoute: CasaRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   FinancasRoute: FinancasRoute,
   HistoricoRoute: HistoricoRoute,
