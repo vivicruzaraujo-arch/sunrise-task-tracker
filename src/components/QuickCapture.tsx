@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, FileText, ImageIcon, Loader2, MessageCircle, Mic, MicOff, Receipt, Sparkles, X } from "lucide-react";
+import { Camera, FileText, ImageIcon, Loader2, Mic, MicOff, Receipt, Sparkles, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -8,7 +8,6 @@ import {
   extractMeeting,
   categorizeTransactions,
   classifyCredits,
-  extractChatTasks,
   readStatementImages,
 } from "@/lib/api/assistant.functions";
 import { getIncomeEntries, safeIncomeType, useIncomeEntries } from "@/lib/income";
@@ -17,9 +16,7 @@ import {
   detectMethod,
   readStatement,
   readTranscript,
-  readWhatsAppExport,
   type BankTx,
-  type ChatExport,
 } from "@/lib/import-parsers";
 import { getDay, todayKey, useSettings } from "@/lib/store";
 
@@ -546,135 +543,6 @@ function StatementTab({ onDone }: { onDone: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
-// Aba 4: conversas do WhatsApp exportadas → demandas
-// ---------------------------------------------------------------------------
-function daysAgoIso(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return todayKey(d);
-}
-
-function WhatsAppTab({ onDone }: { onDone: () => void }) {
-  const [period, setPeriod] = useState(7);
-  const [chats, setChats] = useState<ChatExport[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
-  const myName = typeof localStorage !== "undefined" ? localStorage.getItem(NAME_KEY) ?? "" : "";
-
-  async function onFiles(list: FileList | null) {
-    const files = Array.from(list ?? []).slice(0, 10);
-    if (!files.length) return;
-    try {
-      const read = await Promise.all(files.map((f) => readWhatsAppExport(f, daysAgoIso(period))));
-      setChats((prev) => [...prev, ...read].slice(0, 10));
-      const empty = read.filter((c) => !c.messages).map((c) => c.name);
-      if (empty.length) toast(`Sem mensagens no período em: ${empty.join(", ")}`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não consegui ler a conversa.");
-    }
-  }
-
-  async function analyze() {
-    const withText = chats.filter((c) => c.messages > 0);
-    if (!withText.length) return;
-    setBusy(true);
-    try {
-      const res = await extractChatTasks({
-        data: {
-          chats: withText.map((c) => ({ name: c.name, text: c.text.slice(-200_000) })),
-          myName,
-          today: todayKey(),
-          now: nowHHMM(),
-        },
-      });
-      setRows(res.items.map((p) => ({ p, on: true })));
-      if (!res.items.length) toast("Não encontrei demandas para você nessas conversas ✿");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falhou. Tente de novo.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">
-        No WhatsApp: abra a conversa ou o grupo → <b>⋮</b> → <b>Mais</b> → <b>Exportar conversa</b> →{" "}
-        <b>Sem mídia</b> → salve no aparelho. Depois escolha o arquivo aqui (pode juntar várias conversas).
-      </p>
-      <div className="mt-3 flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Ler mensagens dos últimos</span>
-        <select
-          value={period}
-          onChange={(e) => {
-            setPeriod(Number(e.target.value));
-            setChats([]);
-            setRows([]);
-          }}
-          className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
-        >
-          {[1, 3, 7, 14, 30].map((n) => (
-            <option key={n} value={n}>
-              {n === 1 ? "1 dia" : `${n} dias`}
-            </option>
-          ))}
-        </select>
-      </div>
-      <label className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--matcha-soft)] p-5 text-sm text-[color:var(--matcha-deep)] cursor-pointer hover:bg-[color:var(--matcha-pale)]/50">
-        <MessageCircle size={18} />
-        Escolher conversas exportadas (.txt ou .zip)
-        <input
-          type="file"
-          accept=".txt,.zip,text/plain,application/zip"
-          multiple
-          hidden
-          onChange={(e) => {
-            onFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {chats.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-          {chats.map((c, i) => (
-            <li key={i} className="flex items-center justify-between gap-2">
-              <span className="truncate">💬 {c.name}</span>
-              <span className="shrink-0">
-                {c.messages} msgs
-                <button
-                  onClick={() => setChats(chats.filter((_, j) => j !== i))}
-                  className="ml-2 align-middle"
-                  aria-label={`Tirar ${c.name}`}
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button
-        onClick={analyze}
-        disabled={busy || !chats.some((c) => c.messages > 0)}
-        className="mt-3 w-full flex items-center justify-center gap-2 rounded-full py-3 text-sm font-medium text-white bg-[color:var(--matcha-deep)] disabled:opacity-40"
-      >
-        {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-        Ver o que preciso fazer
-      </button>
-      <ReviewList
-        rows={rows}
-        setRows={setRows}
-        onSaved={() => {
-          setRows([]);
-          setChats([]);
-          onDone();
-        }}
-      />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Botão flutuante + janela
 // ---------------------------------------------------------------------------
 export function QuickCapture() {
@@ -699,10 +567,9 @@ export function QuickCapture() {
             <DialogDescription>Fale do seu jeito. Eu organizo e você só confirma.</DialogDescription>
           </DialogHeader>
           <Tabs defaultValue="capture">
-            <TabsList className="grid grid-cols-4 w-full rounded-full bg-[color:var(--matcha-pale)]">
+            <TabsList className="grid grid-cols-3 w-full rounded-full bg-[color:var(--matcha-pale)]">
               <TabsTrigger value="capture" className="rounded-full px-1">Anotar</TabsTrigger>
               <TabsTrigger value="meeting" className="rounded-full px-1">Reunião</TabsTrigger>
-              <TabsTrigger value="whatsapp" className="rounded-full px-1">WhatsApp</TabsTrigger>
               <TabsTrigger value="statement" className="rounded-full px-1">Extrato</TabsTrigger>
             </TabsList>
             <TabsContent value="capture" className="mt-4">
@@ -710,9 +577,6 @@ export function QuickCapture() {
             </TabsContent>
             <TabsContent value="meeting" className="mt-4">
               <MeetingTab onDone={() => setOpen(false)} />
-            </TabsContent>
-            <TabsContent value="whatsapp" className="mt-4">
-              <WhatsAppTab onDone={() => setOpen(false)} />
             </TabsContent>
             <TabsContent value="statement" className="mt-4">
               <StatementTab onDone={() => setOpen(false)} />
