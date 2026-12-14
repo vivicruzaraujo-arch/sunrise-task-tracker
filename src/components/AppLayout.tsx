@@ -120,7 +120,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="md:pl-60 pb-24 md:pb-0 min-h-screen book overflow-x-hidden">
-        <div key={pathname} className={`book-page ${routeTurn.current ? `turn-${routeTurn.current}` : ""}`}>
+        <div key={pathname} className={`book-page route-turn ${routeTurn.current ? `turn-${routeTurn.current}` : ""}`}>
           {children}
         </div>
       </main>
