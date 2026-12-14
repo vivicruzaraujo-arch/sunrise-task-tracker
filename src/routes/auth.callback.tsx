@@ -41,6 +41,12 @@ function AuthCallbackPage() {
         const session = data.session;
         if (!active) return;
 
+        if (session && url.searchParams.get("next") === "nova-senha") {
+          setAuthSession(session);
+          navigate({ to: "/nova-senha", replace: true });
+          return;
+        }
+
         if (session) {
           setAuthSession(session);
           toast.success("Email confirmado. Bem-vinda!");

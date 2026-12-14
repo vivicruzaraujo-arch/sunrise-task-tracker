@@ -24,7 +24,8 @@ function AuthPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
+  const [resetSent, setResetSent] = useState(false);
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,6 +47,14 @@ function AuthPage() {
     if (busy) return;
     setBusy(true);
     try {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/auth/callback?next=nova-senha`,
+        });
+        if (error) throw error;
+        setResetSent(true);
+        return;
+      }
       if (mode === "login") {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -87,13 +96,8 @@ function AuthPage() {
     <div className="min-h-screen grid place-items-center bg-background px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="font-serif text-3xl">
-            <span className="text-[color:var(--pink)]">Rotina</span>
-            <span className="text-[color:var(--teal-deep)]">.</span>
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1 tracking-wide uppercase">
-            Daily planner
-          </p>
+          <h1 className="font-script text-5xl text-[color:var(--strawberry)] leading-none">Rotina</h1>
+          <p className="font-display text-2xl text-[color:var(--matcha)] tracking-[0.12em]">PLANNER</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -128,7 +132,43 @@ function AuthPage() {
             </button>
           </div>
 
-          {signedUp ? (
+          {mode === "forgot" ? (
+            resetSent ? (
+              <div className="text-sm text-muted-foreground text-center py-4 space-y-3">
+                <p>
+                  Se existir uma conta com <strong>{email}</strong>, enviamos um link para criar uma senha nova.
+                </p>
+                <p>Abra o email (olhe também o spam) e toque no link neste mesmo aparelho.</p>
+                <button type="button" onClick={() => { setMode("login"); setResetSent(false); }} className="text-[color:var(--strawberry)] underline">
+                  Voltar para entrar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submit} className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Digite o email da sua conta. Vamos mandar um link para você criar uma senha nova.
+                </p>
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="voce@exemplo.com"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-lg bg-[color:var(--pink)] text-white py-2.5 text-sm font-medium hover:opacity-90 transition disabled:opacity-50"
+                >
+                  {busy ? "Enviando…" : "Enviar link"}
+                </button>
+                <button type="button" onClick={() => setMode("login")} className="w-full text-xs text-muted-foreground underline">
+                  Lembrei a senha
+                </button>
+              </form>
+            )
+          ) : signedUp ? (
             <div className="text-sm text-muted-foreground text-center py-6">
               <p className="mb-3">
                 Enviamos um link de confirmação para <strong>{email}</strong>.
@@ -178,6 +218,15 @@ function AuthPage() {
               >
                 {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}
               </button>
+              {mode === "login" && (
+                <button
+                  type="button"
+                  onClick={() => setMode("forgot")}
+                  className="w-full text-xs text-[color:var(--strawberry)] underline"
+                >
+                  Esqueci minha senha
+                </button>
+              )}
             </form>
           )}
         </div>

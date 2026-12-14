@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SemanaRouteImport } from './routes/semana'
 import { Route as PomodoroRouteImport } from './routes/pomodoro'
+import { Route as NovaSenhaRouteImport } from './routes/nova-senha'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
@@ -28,6 +29,11 @@ const SemanaRoute = SemanaRouteImport.update({
 const PomodoroRoute = PomodoroRouteImport.update({
   id: '/pomodoro',
   path: '/pomodoro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NovaSenhaRoute = NovaSenhaRouteImport.update({
+  id: '/nova-senha',
+  path: '/nova-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoricoRoute = HistoricoRouteImport.update({
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/configuracoes': typeof ConfiguracoesRoute
   '/financas': typeof FinancasRoute
   '/historico': typeof HistoricoRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pomodoro': typeof PomodoroRoute
   '/semana': typeof SemanaRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/financas'
     | '/historico'
+    | '/nova-senha'
     | '/pomodoro'
     | '/semana'
     | '/auth/callback'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/financas'
     | '/historico'
+    | '/nova-senha'
     | '/pomodoro'
     | '/semana'
     | '/auth/callback'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/financas'
     | '/historico'
+    | '/nova-senha'
     | '/pomodoro'
     | '/semana'
     | '/auth/callback'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   FinancasRoute: typeof FinancasRoute
   HistoricoRoute: typeof HistoricoRoute
+  NovaSenhaRoute: typeof NovaSenhaRoute
   PomodoroRoute: typeof PomodoroRoute
   SemanaRoute: typeof SemanaRoute
 }
@@ -173,6 +186,13 @@ declare module '@tanstack/react-router' {
       path: '/pomodoro'
       fullPath: '/pomodoro'
       preLoaderRoute: typeof PomodoroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nova-senha': {
+      id: '/nova-senha'
+      path: '/nova-senha'
+      fullPath: '/nova-senha'
+      preLoaderRoute: typeof NovaSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/historico': {
@@ -252,6 +272,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfiguracoesRoute: ConfiguracoesRoute,
   FinancasRoute: FinancasRoute,
   HistoricoRoute: HistoricoRoute,
+  NovaSenhaRoute: NovaSenhaRoute,
   PomodoroRoute: PomodoroRoute,
   SemanaRoute: SemanaRoute,
 }
