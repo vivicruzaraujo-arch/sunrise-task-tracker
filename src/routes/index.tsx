@@ -158,13 +158,13 @@ function TodayPage() {
           />
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[repeat(2,minmax(0,1fr))] gap-5">
           <TasksSection dateKey={dateKey} tasks={work} kind="work" />
           <TasksSection dateKey={dateKey} tasks={personal} kind="personal" />
           <HealthSection dateKey={dateKey} exercises={allExercises} />
           <FoodSection dateKey={dateKey} food={day.food} />
           <ReadingSection dateKey={dateKey} data={day} />
-          <div className="grid gap-5 content-start">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 content-start min-w-0">
             <FinanceSection dateKey={dateKey} expenses={day.expenses} />
             <WaterSection dateKey={dateKey} liters={day.water ?? 0} />
           </div>

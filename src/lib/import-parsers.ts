@@ -53,6 +53,26 @@ export interface BankTx {
   method?: "pix" | "credito" | "debito";
 }
 
+const VOUCHER_RE = /\b(caju|flash|vr|alelo|pluxee|sodexo|ticket|ben\s?vis[aã]o|swile|ifood benef[ií]cios)\b/i;
+
+/**
+ * Descobre como foi pago a partir do texto do extrato e de onde ele veio.
+ * Regra fixa (não depende da IA): voucher → Pix → débito → crédito.
+ */
+export function detectMethod(
+  text: string,
+  opts: { source?: string | null; isCard?: boolean; aiGuess?: string | null } = {},
+): "pix" | "credito" | "debito" | "vale" | "dinheiro" | undefined {
+  const all = `${opts.source ?? ""} ${text}`;
+  if (VOUCHER_RE.test(all) || /vale[-\s]?(refei|alimenta)|voucher|benef[ií]cio/i.test(all)) return "vale";
+  if (/\bpix\b/i.test(text)) return "pix";
+  if (/d[eé]bito/i.test(text)) return "debito";
+  if (opts.isCard || /cr[eé]dito|fatura|parcela \d/i.test(text)) return "credito";
+  if (/saque|dinheiro/i.test(text)) return "dinheiro";
+  const ai = opts.aiGuess ?? undefined;
+  return ai === "pix" || ai === "credito" || ai === "debito" || ai === "vale" || ai === "dinheiro" ? ai : undefined;
+}
+
 function guessMethod(desc: string, isCard: boolean): BankTx["method"] {
   if (isCard) return "credito";
   if (/\bpix\b/i.test(desc)) return "pix";

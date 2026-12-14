@@ -113,7 +113,7 @@ export function FoodSection({
         ))}
       </ul>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_100px_auto_auto] gap-2">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_6rem] sm:grid-cols-[minmax(0,1fr)_6rem_auto_auto] gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}

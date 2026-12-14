@@ -132,48 +132,54 @@ export function FinanceSection({
         })}
       </ul>
 
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-[1fr_110px_auto_auto_auto] gap-2">
-        <input
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-          placeholder="Descrição"
-          className="col-span-2 sm:col-span-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <input
-          type="number"
-          step="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="R$"
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <select
-          value={cat}
-          onChange={(e) => setCat(e.target.value as ExpenseCategory)}
-          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-        >
-          {EXPENSE_CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          value={method}
-          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-          aria-label="Forma de pagamento"
-          className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-        >
-          {PAYMENT_METHODS.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={add}
-          className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
-        >
-          <Plus size={16} /> Gasto
-        </button>
+      <div className="mt-4 space-y-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+          <input
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder="Descrição"
+            className="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="R$"
+            className="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+          <select
+            value={cat}
+            onChange={(e) => setCat(e.target.value as ExpenseCategory)}
+            aria-label="Categoria"
+            className="min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
+          >
+            {EXPENSE_CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            value={method}
+            onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+            aria-label="Forma de pagamento"
+            className="min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
+          >
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={add}
+            className="inline-flex items-center justify-center gap-1 rounded-md bg-[color:var(--pink)] text-white px-3 py-2 text-sm font-medium hover:opacity-90 transition"
+          >
+            <Plus size={16} /> Gasto
+          </button>
+        </div>
       </div>
     </SectionCard>
   );

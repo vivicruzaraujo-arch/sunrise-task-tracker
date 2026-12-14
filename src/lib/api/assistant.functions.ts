@@ -37,7 +37,7 @@ export const parseCapture = createServerFn({ method: "POST" })
 ${contextLine(data.today, data.now)}
 Regras:
 - "gastei/paguei/comprei X" → expense (valor em reais, número). Escolha a categoria mais provável.
-- Forma de pagamento ("method"): "no pix" → pix; "no cartão"/"no crédito"/"parcelado" → credito; "no débito" → debito; "no Caju"/"no VR"/"no vale"/"vale-refeição" → vale; "em dinheiro" → dinheiro. Se ela não disser, null.
+- Forma de pagamento ("method"): "no pix" → pix; "no cartão"/"no crédito"/"parcelado" → credito; "no débito" → debito; "no Caju"/"no VR"/"no vale"/"voucher"/"vale-refeição" → vale; "em dinheiro" → dinheiro. Se ela não disser, null.
 - "comi/almocei/jantei/tomei café..." → food, com estimativa realista de calorias de uma porção comum brasileira. Refeição pelo horário ou pela frase (café da manhã=breakfast, almoço=lunch, lanche=snack, jantar=dinner). Um item por alimento só se forem coisas bem diferentes; prato feito é um item só.
 - "recebi/caiu/entrou X", "me pagaram X" → income (dinheiro que entrou). Tipo: salário, Pix recebido, freela, rendimento, reembolso etc.
 - "bebi X ml/litros de água" → water (litros).

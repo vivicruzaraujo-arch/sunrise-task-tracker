@@ -24,7 +24,7 @@ const nav = [
   { to: "/casa", label: "Casa", icon: HeartHandshake },
   { to: "/pomodoro", label: "Pomodoro", icon: Timer },
   { to: "/historico", label: "Histórico", icon: History },
-  { to: "/configuracoes", label: "Configurações", icon: SettingsIcon },
+  { to: "/configuracoes", label: "Configurações", short: "Ajustes", icon: SettingsIcon },
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -127,37 +127,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <QuickCapture />
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border overflow-x-auto pb-[env(safe-area-inset-bottom)]">
-        <ul className="flex min-w-max sm:min-w-0 sm:w-full">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border pb-[env(safe-area-inset-bottom)]">
+        <ul className="flex w-full">
           {nav.map((item) => {
             const active =
               item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
             const Icon = item.icon;
             return (
-              <li key={item.to} className="flex-1 min-w-[68px]">
+              <li key={item.to} className="flex-1 min-w-0">
                 <Link
                   to={item.to}
-                  className={`flex flex-col items-center justify-center gap-1 py-3 px-2 text-xs sm:text-sm ${
+                  className={`flex flex-col items-center justify-center gap-1 py-3 px-0.5 text-xs sm:text-sm ${
                     active
                       ? "text-[color:var(--pink)] font-medium"
                       : "text-muted-foreground"
                   }`}
                 >
                   <Icon size={22} />
-                  {item.label}
+                  <span className="max-w-full truncate">{"short" in item ? item.short : item.label}</span>
                 </Link>
               </li>
             );
           })}
-          <li className="flex-1 min-w-[68px]">
-            <button
-              onClick={handleLogout}
-              className="w-full flex flex-col items-center justify-center gap-1 py-3 px-2 text-xs sm:text-sm text-muted-foreground"
-            >
-              <LogOut size={22} />
-              Sair
-            </button>
-          </li>
         </ul>
       </nav>
     </div>

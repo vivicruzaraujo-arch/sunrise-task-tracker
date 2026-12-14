@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { useSettings, actions } from "@/lib/store";
-import { Save } from "lucide-react";
+import { LogOut, Save } from "lucide-react";
+import { signOut } from "@/lib/auth";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/configuracoes")({
 });
 
 function SettingsPage() {
+  const navigate = useNavigate();
   const settings = useSettings();
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(false);
@@ -201,6 +203,17 @@ function SettingsPage() {
             )}
           </div>
         </form>
+
+        <button
+          type="button"
+          onClick={async () => {
+            await signOut();
+            navigate({ to: "/auth" });
+          }}
+          className="mt-8 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground hover:bg-muted"
+        >
+          <LogOut size={16} /> Sair da conta
+        </button>
       </div>
 
       <style>{`

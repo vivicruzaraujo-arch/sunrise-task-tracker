@@ -12,7 +12,7 @@ import {
 } from "@/lib/api/assistant.functions";
 import { getIncomeEntries, safeIncomeType, useIncomeEntries } from "@/lib/income";
 import { applyProposal, describeProposal, safeCategory, type Proposal } from "@/lib/proposals";
-import { readStatement, readTranscript, type BankTx } from "@/lib/import-parsers";
+import { detectMethod, readStatement, readTranscript, type BankTx } from "@/lib/import-parsers";
 import { getDay, todayKey, useSettings } from "@/lib/store";
 
 function nowHHMM() {
@@ -454,7 +454,8 @@ function StatementTab({ onDone }: { onDone: () => void }) {
           amount: Math.round(Number(t.amount) * 100) / 100,
           label: t.source ? `${t.label} (${t.source})` : t.label,
           category: t.category ?? undefined,
-          method: t.method,
+          // Print do Caju (ou outro vale) vira Voucher; linha com Pix vira Pix etc.
+          method: detectMethod(t.label, { source: t.source, aiGuess: t.method }),
         }));
       const ins: CreditTx[] = valid
         .filter((t) => t.direction === "entrada")

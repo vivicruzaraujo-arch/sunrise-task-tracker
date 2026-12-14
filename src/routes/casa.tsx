@@ -99,7 +99,7 @@ function CasaPage() {
 
         <div className="card-base p-5 md:p-6 mb-6">
           <h2 className="font-serif text-xl mb-4">Nova despesa da casa</h2>
-          <div className="grid gap-3 md:grid-cols-[1fr_140px_150px]">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_140px_150px]">
             <input
               value={desc}
               onChange={(e) => setDesc(e.target.value)}

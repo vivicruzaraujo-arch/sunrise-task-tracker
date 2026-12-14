@@ -216,7 +216,7 @@ function WeekPage() {
                 const positive = c.delta >= 0;
                 const widthPct = (Math.abs(c.delta) / maxAbsDelta) * 50;
                 return (
-                  <li key={week[i].key} className="grid grid-cols-[34px_1fr_70px] items-center gap-2 text-xs">
+                  <li key={week[i].key} className="grid grid-cols-[34px_minmax(0,1fr)_70px] items-center gap-2 text-xs">
                     <span className="text-muted-foreground font-medium">
                       {week[i].label}
                     </span>

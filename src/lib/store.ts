@@ -85,7 +85,7 @@ export const PAYMENT_METHODS: { key: PaymentMethod; label: string }[] = [
   { key: "pix", label: "Pix" },
   { key: "credito", label: "Crédito" },
   { key: "debito", label: "Débito" },
-  { key: "vale", label: "Vale (Caju)" },
+  { key: "vale", label: "Voucher (Caju)" },
   { key: "dinheiro", label: "Dinheiro" },
 ];
 export function paymentLabel(m?: PaymentMethod) {

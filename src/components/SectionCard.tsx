@@ -22,14 +22,14 @@ export function SectionCard({
 
   return (
     <section
-      className={`card-base ${borderClass} p-5 md:p-6`}
+      className={`card-base ${borderClass} p-5 md:p-6 min-w-0`}
     >
-      <header className="flex items-center justify-between gap-3 mb-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           {icon}
-          <h2 className="font-serif text-xl md:text-2xl truncate">{title}</h2>
+          <h2 className="font-serif text-xl md:text-2xl leading-tight">{title}</h2>
         </div>
-        {right}
+        <div className="ml-auto">{right}</div>
       </header>
       {children}
     </section>

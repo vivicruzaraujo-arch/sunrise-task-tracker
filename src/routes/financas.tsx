@@ -434,7 +434,7 @@ function FinancePage() {
                 );
               })}
             </ul>
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_auto_auto] gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_110px_auto_auto] gap-2">
               <input
                 value={fxDesc}
                 onChange={(e) => setFxDesc(e.target.value)}
@@ -534,7 +534,7 @@ function FinancePage() {
             })}
           </ul>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_110px_90px_130px_auto_auto] gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_90px_130px_auto_auto] gap-2">
             <input
               value={inDesc}
               onChange={(e) => setInDesc(e.target.value)}
