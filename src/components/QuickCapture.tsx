@@ -391,6 +391,7 @@ function StatementTab({ onDone }: { onDone: () => void }) {
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const settings = useSettings();
+  const { missingTable } = useIncomeEntries();
   const myName = typeof localStorage !== "undefined" ? localStorage.getItem(NAME_KEY) ?? "" : "";
 
   async function onFile(f?: File) {
@@ -413,6 +414,9 @@ function StatementTab({ onDone }: { onDone: () => void }) {
           ? classifyCredits({ data: { descriptions: ins.map((t) => t.description), myName } })
           : Promise.resolve({ items: [] as Array<{ type: string; isIncome: boolean; label: string }> }),
       ]);
+      if (!ins.length)
+        toast("Encontrei só saídas nesse arquivo, nenhuma entrada de dinheiro. Fatura de cartão não tem ganhos: use o extrato da conta.");
+      else toast(`Encontrei ${ins.length} ${ins.length === 1 ? "entrada" : "entradas"} e ${outs.length} ${outs.length === 1 ? "gasto" : "gastos"}.`);
       setRows([
         ...creditRows(
           ins.map((t, i) => ({
@@ -467,6 +471,8 @@ function StatementTab({ onDone }: { onDone: () => void }) {
         });
       if (!outs.length && !ins.length)
         toast("Não encontrei movimentações nesse print. Tente um print mais nítido da tela de extrato.");
+      if (outs.length || ins.length)
+        toast(`Encontrei ${ins.length} ${ins.length === 1 ? "entrada" : "entradas"} e ${outs.length} ${outs.length === 1 ? "gasto" : "gastos"}.`);
       setRows([...creditRows(ins, settings.income > 0), ...toRows(outs)]);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não consegui ler o print.");
@@ -482,6 +488,12 @@ function StatementTab({ onDone }: { onDone: () => void }) {
         <b>Nubank:</b> exporte a fatura ou o extrato em .csv. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b>. Gastos
         e entradas e entradas (salário, Pix recebido) que você já lançou aparecem desmarcados; transferências entre suas contas e estornos também.
       </p>
+      {missingTable && (
+        <p className="mt-3 rounded-xl bg-[color:var(--strawberry-pale)] p-3 text-xs text-[color:var(--strawberry)]">
+          As entradas (ganhos) ainda não podem ser salvas: falta aplicar no Lovable a migration <b>entradas</b>. Os
+          gastos funcionam normalmente.
+        </p>
+      )}
       <label className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--strawberry-soft)] p-5 text-sm text-[color:var(--strawberry)] cursor-pointer hover:bg-[color:var(--pink-bg)]/60">
         {busy === "print" ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />}
         {busy === "print" ? "Lendo os prints…" : "Enviar print do extrato (Caju etc.)"}
