@@ -176,6 +176,37 @@ export type Database = {
           },
         ]
       }
+      entradas: {
+        Row: {
+          created_at: string
+          data: string
+          descricao: string
+          id: string
+          tipo: string
+          user_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: string
+          descricao: string
+          id?: string
+          tipo?: string
+          user_id: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          descricao?: string
+          id?: string
+          tipo?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: []
+      }
       financas_mes: {
         Row: {
           ano: number
@@ -213,6 +244,7 @@ export type Database = {
           created_at: string
           data: string
           descricao: string
+          forma_pagamento: string | null
           id: string
           user_id: string
           valor: number
@@ -223,6 +255,7 @@ export type Database = {
           created_at?: string
           data: string
           descricao: string
+          forma_pagamento?: string | null
           id?: string
           user_id: string
           valor: number
@@ -232,6 +265,7 @@ export type Database = {
           created_at?: string
           data?: string
           descricao?: string
+          forma_pagamento?: string | null
           id?: string
           user_id?: string
           valor?: number

@@ -1,0 +1,2 @@
+DROP POLICY "own entradas" ON public.entradas;
+CREATE POLICY "own entradas" ON public.entradas FOR ALL TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
