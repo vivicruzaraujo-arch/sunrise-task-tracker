@@ -97,7 +97,7 @@ export function FinanceSection({
               <span className="text-sm font-medium">R$ {e.amount.toFixed(2)}</span>
               <button
                 onClick={() => actions.removeExpense(dateKey, e.id)}
-                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+                className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
               >
                 <Trash2 size={15} />
               </button>

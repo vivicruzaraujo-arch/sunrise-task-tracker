@@ -3,6 +3,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Só esconde botões até passar o mouse em aparelhos que têm mouse; no tablet ficam sempre visíveis */
+@custom-variant can-hover (@media (hover: hover));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);

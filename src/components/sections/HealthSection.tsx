@@ -157,7 +157,7 @@ export function HealthSection({
             </div>
             <button
               onClick={() => remove(e)}
-              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition shrink-0"
+              className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition shrink-0"
               aria-label="Excluir"
             >
               <Trash2 size={15} />

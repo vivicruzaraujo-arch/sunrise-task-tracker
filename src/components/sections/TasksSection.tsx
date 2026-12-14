@@ -311,14 +311,14 @@ export function TasksSection({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={() => startEdit(t)}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-[color:var(--pink)] transition"
+                    className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-[color:var(--pink)] transition"
                     aria-label="Editar"
                   >
                     <Pencil size={14} />
                   </button>
                   <button
                     onClick={() => remove(t)}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+                    className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
                     aria-label="Excluir"
                   >
                     <Trash2 size={15} />

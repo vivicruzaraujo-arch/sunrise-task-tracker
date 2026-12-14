@@ -396,10 +396,10 @@ function FinancePage() {
                     </span>
                     <button
                       onClick={() => removeFixed(f.id)}
-                      className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                      className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive"
                       aria-label="Remover"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={18} />
                     </button>
                   </li>
                 );
@@ -495,10 +495,10 @@ function FinancePage() {
                   </span>
                   <button
                     onClick={() => removeInstallment(it.id)}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                    className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive"
                     aria-label="Remover"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={18} />
                   </button>
                 </li>
               );

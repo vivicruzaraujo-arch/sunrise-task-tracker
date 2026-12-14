@@ -105,7 +105,7 @@ export function FoodSection({
             </span>
             <button
               onClick={() => actions.removeFood(dateKey, f.id)}
-              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
+              className="p-2 -m-1 rounded-full can-hover:opacity-0 can-hover:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition"
             >
               <Trash2 size={15} />
             </button>

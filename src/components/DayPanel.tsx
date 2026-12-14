@@ -233,7 +233,7 @@ export function DayPanel({
                     {adding !== h && (
                       <button
                         onClick={() => setAdding(h)}
-                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-[color:var(--pink)]"
+                        className="absolute top-1 right-1 can-hover:opacity-0 can-hover:group-hover:opacity-100 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-[color:var(--pink)]"
                       >
                         <Plus size={12} /> add
                       </button>
