@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, FileText, Loader2, Mic, MicOff, Receipt, Sparkles, X } from "lucide-react";
+import { Camera, FileText, ImageIcon, Loader2, Mic, MicOff, Receipt, Sparkles, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { parseCapture, extractMeeting, categorizeTransactions } from "@/lib/api/assistant.functions";
+import { parseCapture, extractMeeting, categorizeTransactions, readStatementImages } from "@/lib/api/assistant.functions";
 import { applyProposal, describeProposal, safeCategory, type Proposal } from "@/lib/proposals";
 import { readStatement, readTranscript, type BankTx } from "@/lib/import-parsers";
 import { getDay, todayKey } from "@/lib/store";
@@ -66,9 +66,9 @@ function useDictation(onText: (t: string) => void) {
   return { listening, start, stop, supported: !!Ctor };
 }
 
-async function imageToBase64(file: File): Promise<{ mediaType: string; base64: string }> {
+async function imageToBase64(file: File, maxSide = 1280): Promise<{ mediaType: string; base64: string }> {
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
@@ -330,57 +330,114 @@ function alreadyLogged(tx: BankTx): boolean {
   return (getDay(tx.date).expenses ?? []).some((e) => Math.abs(e.amount - tx.amount) < 0.01);
 }
 
+type ReadTx = BankTx & { label?: string; category?: string };
+
+function toRows(txs: ReadTx[]): Row[] {
+  return txs.map((t) => {
+    const dup = alreadyLogged(t);
+    const isBillPayment = /pagamento.*fatura|pgto.*fatura|fatura.*cart/i.test(t.description);
+    return {
+      p: {
+        kind: "expense",
+        desc: t.label || t.description,
+        amount: t.amount,
+        category: safeCategory(t.category),
+        date: t.date,
+      },
+      on: !dup && !isBillPayment,
+      note: dup ? "já lançado" : isBillPayment ? "pagamento de fatura" : undefined,
+    };
+  });
+}
+
 function StatementTab({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"file" | "print" | null>(null);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
 
   async function onFile(f?: File) {
     if (!f) return;
     setFileName(f.name);
-    setBusy(true);
+    setBusy("file");
     try {
-      const txs = await readStatement(f);
+      const txs = (await readStatement(f)).slice(0, 400);
       if (!txs.length) {
         toast("Não encontrei gastos nesse arquivo.");
         return;
       }
-      const cats = await categorizeTransactions({ data: { descriptions: txs.slice(0, 400).map((t) => t.description) } });
-      setRows(
-        txs.slice(0, 400).map((t, i) => {
-          const dup = alreadyLogged(t);
-          const isBillPayment = /pagamento.*fatura|pgto.*fatura|fatura.*cart/i.test(t.description);
-          return {
-            p: {
-              kind: "expense",
-              desc: cats.items[i]?.label || t.description,
-              amount: t.amount,
-              category: safeCategory(cats.items[i]?.category),
-              date: t.date,
-            },
-            on: !dup && !isBillPayment,
-            note: dup ? "já lançado" : isBillPayment ? "pagamento de fatura" : undefined,
-          };
-        }),
-      );
+      const cats = await categorizeTransactions({ data: { descriptions: txs.map((t) => t.description) } });
+      setRows(toRows(txs.map((t, i) => ({ ...t, label: cats.items[i]?.label, category: cats.items[i]?.category }))));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não consegui ler o arquivo.");
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function onPrints(list: FileList | null) {
+    const files = Array.from(list ?? []).slice(0, 6);
+    if (!files.length) return;
+    setFileName(files.length === 1 ? files[0].name : `${files.length} prints`);
+    setBusy("print");
+    try {
+      // Prints são compridos: lado maior até 1800px para as letras ficarem legíveis.
+      const images = await Promise.all(files.map((f) => imageToBase64(f, 1800)));
+      const res = await readStatementImages({ data: { images, today: todayKey() } });
+      const txs: ReadTx[] = res.items
+        .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.amount) > 0)
+        .map((t) => ({
+          date: t.date,
+          description: t.label,
+          amount: Math.round(Number(t.amount) * 100) / 100,
+          label: t.source ? `${t.label} (${t.source})` : t.label,
+          category: t.category,
+        }));
+      if (!txs.length) toast("Não encontrei compras nesse print. Tente um print mais nítido da tela de extrato.");
+      setRows(toRows(txs));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui ler o print.");
+    } finally {
+      setBusy(null);
     }
   }
 
   return (
     <div>
       <p className="text-xs text-muted-foreground">
-        <b>Nubank:</b> no app, fatura → exportar (.csv) ou extrato → exportar. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b> pelo
-        internet banking. Gastos que você já lançou aparecem desmarcados.
+        <b>Caju e outros apps:</b> tire print da tela de extrato (pode mandar vários de uma vez).{" "}
+        <b>Nubank:</b> exporte a fatura ou o extrato em .csv. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b>. Gastos
+        que você já lançou aparecem desmarcados.
       </p>
       <label className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--strawberry-soft)] p-5 text-sm text-[color:var(--strawberry)] cursor-pointer hover:bg-[color:var(--pink-bg)]/60">
-        {busy ? <Loader2 size={18} className="animate-spin" /> : <Receipt size={18} />}
-        {busy ? "Lendo e organizando…" : fileName || "Escolher extrato ou fatura (.csv, .ofx)"}
-        <input type="file" accept=".csv,.ofx,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        {busy === "print" ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />}
+        {busy === "print" ? "Lendo os prints…" : "Enviar print do extrato (Caju etc.)"}
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          disabled={!!busy}
+          onChange={(e) => {
+            onPrints(e.target.files);
+            e.target.value = "";
+          }}
+        />
       </label>
+      <label className="mt-2 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--matcha-soft)] p-4 text-sm text-[color:var(--matcha-deep)] cursor-pointer hover:bg-[color:var(--matcha-pale)]/50">
+        {busy === "file" ? <Loader2 size={18} className="animate-spin" /> : <Receipt size={18} />}
+        {busy === "file" ? "Lendo e organizando…" : "Escolher arquivo do banco (.csv, .ofx)"}
+        <input
+          type="file"
+          accept=".csv,.ofx,text/csv"
+          hidden
+          disabled={!!busy}
+          onChange={(e) => {
+            onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {fileName && !busy && rows.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{fileName}</p>}
       <ReviewList
         rows={rows}
         setRows={setRows}

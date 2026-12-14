@@ -123,3 +123,42 @@ Responda APENAS com JSON: {"items":[{"category":string,"label":string}]} na MESM
     });
     return { items: Array.isArray(res.items) ? res.items : [] };
   });
+
+// ---------------------------------------------------------------------------
+// 4) Print do extrato (Caju ou qualquer app): lê as compras da imagem
+// ---------------------------------------------------------------------------
+export const readStatementImages = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      images: z
+        .array(z.object({ mediaType: z.string(), base64: z.string().max(7_000_000) }))
+        .min(1)
+        .max(6),
+      today: z.string(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const system = `Você lê prints (capturas de tela) de extratos de apps de banco e de cartões de benefício brasileiros (Caju, Flash, VR, Alelo, Pluxee, Nubank etc.).
+Hoje é ${data.today}. Datas como "Hoje", "Ontem", "12 dez" ou "12/12" devem virar datas completas YYYY-MM-DD (se o mês for depois do mês atual, é do ano passado).
+Regras:
+- Liste SOMENTE compras/pagamentos/saídas. Ignore créditos, depósitos de benefício, recargas, estornos, transferências entre carteiras do próprio app e saldos.
+- Se vários prints mostrarem a mesma compra (mesma data, valor e estabelecimento), liste uma vez só.
+- "amount" é o valor positivo em reais (número, ponto como separador decimal).
+- "label" é um nome curto e legível do estabelecimento.
+- "category" é uma de: ${CATEGORIES}.
+- "source" é o nome do app/cartão que aparece no print (ex.: "Caju"), ou null se não der para saber.
+- Se não der para ler a data de uma compra, use a data da compra anterior na lista.
+Responda APENAS com JSON: {"items":[{"date":"YYYY-MM-DD","label":string,"amount":number,"category":string,"source":string|null}]}`;
+    const content = [
+      ...data.images.map((img) => ({
+        type: "image" as const,
+        source: { type: "base64" as const, media_type: img.mediaType, data: img.base64 },
+      })),
+      { type: "text" as const, text: "Extraia as compras destes prints." },
+    ];
+    const res = await askJson<{
+      items: Array<{ date: string; label: string; amount: number; category: string; source: string | null }>;
+    }>({ system, content, maxTokens: 4000 });
+    return { items: Array.isArray(res.items) ? res.items : [] };
+  });
