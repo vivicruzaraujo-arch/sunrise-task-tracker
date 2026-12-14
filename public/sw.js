@@ -1,6 +1,6 @@
 // Service worker simples: permite instalar o app no tablet e abre a última
 // versão das páginas mesmo com internet ruim. Dados (Supabase) sempre vêm da rede.
-const CACHE = "rotina-v1";
+const CACHE = "rotina-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 
