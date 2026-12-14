@@ -75,7 +75,7 @@ function CasaPage() {
 
         <div className="grid md:grid-cols-3 gap-4 mb-6">
           <div className="card-base p-5 md:col-span-2 border-l-pink">
-            <p className="text-[10px] uppercase tracking-wider text-[color:var(--strawberry)] font-medium flex items-center gap-1.5">
+            <p className="text-xs uppercase tracking-wider text-[color:var(--strawberry)] font-medium flex items-center gap-1.5">
               <HeartHandshake size={14} /> Saldo entre vocês
             </p>
             <p className="font-serif text-3xl mt-2">
@@ -91,7 +91,7 @@ function CasaPage() {
             )}
           </div>
           <div className="card-base p-5 border-l-teal">
-            <p className="text-[10px] uppercase tracking-wider text-[color:var(--matcha-deep)] font-medium">Este mês</p>
+            <p className="text-xs uppercase tracking-wider text-[color:var(--matcha-deep)] font-medium">Este mês</p>
             <p className="font-serif text-2xl mt-2">{brl(monthTotal)}</p>
             <p className="text-xs text-muted-foreground mt-1">sua parte: {brl(monthMine)}</p>
           </div>

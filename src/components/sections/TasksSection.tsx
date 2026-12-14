@@ -175,7 +175,7 @@ export function TasksSection({
         isWork ? (
           <Briefcase size={18} className="text-[color:var(--pink)]" />
         ) : (
-          <User size={18} className="text-[color:var(--pink-soft)]" />
+          <User size={18} className="text-[color:var(--strawberry)]" />
         )
       }
       right={
@@ -304,7 +304,7 @@ export function TasksSection({
                   )}
                 </button>
                 <span
-                  className={`shrink-0 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full font-medium ${priorityStyles[t.priority]}`}
+                  className={`shrink-0 text-xs uppercase tracking-wide px-2 py-0.5 rounded-full font-medium ${priorityStyles[t.priority]}`}
                 >
                   {t.priority}
                 </span>
@@ -343,7 +343,7 @@ export function TasksSection({
                   rows={4}
                   className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--pink)]/40"
                 />
-                <div className="flex items-center justify-between mt-1.5 text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between mt-1.5 text-xs text-muted-foreground">
                   <span>Salva ao sair do campo</span>
                   <button
                     onClick={() => {
@@ -415,7 +415,7 @@ export function TasksSection({
         {recurring && (
           <div className="rounded-md bg-[color:var(--pink-bg)]/60 p-3 grid sm:grid-cols-2 gap-2 text-xs">
             <label className="flex flex-col gap-1">
-              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+              <span className="text-muted-foreground uppercase tracking-wide text-xs">
                 Frequência
               </span>
               <select
@@ -433,7 +433,7 @@ export function TasksSection({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+              <span className="text-muted-foreground uppercase tracking-wide text-xs">
                 Termina em
               </span>
               <div className="flex items-center gap-2">

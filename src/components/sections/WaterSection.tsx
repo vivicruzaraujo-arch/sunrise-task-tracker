@@ -45,7 +45,7 @@ export function WaterSection({
           <p className="font-serif text-3xl leading-none">
             {fmt(liters)}<span className="text-base text-muted-foreground ml-1">L</span>
           </p>
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wide mt-1">
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mt-1">
             hoje · +{fmt(STEP)} L por toque
           </p>
         </div>

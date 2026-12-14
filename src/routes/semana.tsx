@@ -198,7 +198,7 @@ function WeekPage() {
           {/* CALORIAS */}
           <Card
             accent="pink-soft"
-            icon={<Flame size={18} className="text-[color:var(--pink-soft)]" />}
+            icon={<Flame size={18} className="text-[color:var(--strawberry)]" />}
             title="Balanço de calorias"
           >
             <div className="flex items-baseline justify-between">
@@ -207,7 +207,7 @@ function WeekPage() {
                 label="delta da semana (kcal)"
                 color={totalDelta >= 0 ? "var(--pink)" : "var(--teal)"}
               />
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Basal {BASAL_KCAL} + NEAT {NEAT_KCAL} kcal/dia
               </span>
             </div>
@@ -348,22 +348,22 @@ function WeekPage() {
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg bg-[color:var(--teal-soft)]/60 p-4">
-                <p className="text-[10px] uppercase tracking-wider text-[color:var(--teal-deep)]/80 font-medium">
+                <p className="text-xs uppercase tracking-wider text-[color:var(--teal-deep)]/80 font-medium">
                   Média / dia
                 </p>
                 <p className="font-serif text-3xl mt-1 text-[color:var(--teal-deep)]">
                   {avgWater.toFixed(1)}<span className="text-base text-muted-foreground ml-1">L</span>
                 </p>
-                <p className="text-[11px] text-muted-foreground">por dia</p>
+                <p className="text-xs text-muted-foreground">por dia</p>
               </div>
               <div className="rounded-lg bg-[color:var(--pink-bg)] p-4">
-                <p className="text-[10px] uppercase tracking-wider text-[color:var(--pink)] font-medium">
+                <p className="text-xs uppercase tracking-wider text-[color:var(--pink)] font-medium">
                   Meta atingida
                 </p>
                 <p className="font-serif text-3xl mt-1">
                   {daysMetGoal}<span className="text-base text-muted-foreground">/7</span>
                 </p>
-                <p className="text-[11px] text-muted-foreground">dias ≥ {goal.toFixed(1)} L</p>
+                <p className="text-xs text-muted-foreground">dias ≥ {goal.toFixed(1)} L</p>
               </div>
             </div>
             <div className="mt-4 flex items-end gap-2 h-20">
@@ -460,7 +460,7 @@ function DayBar({
           title={valueLabel}
         />
       </div>
-      <span className="text-[10px] text-muted-foreground font-medium">{label}</span>
+      <span className="text-xs text-muted-foreground font-medium">{label}</span>
     </div>
   );
 }
@@ -536,7 +536,7 @@ function TodoCard() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="flex-1 text-sm font-medium">{item.title}</span>
                 <span
-                  className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full"
+                  className="text-xs uppercase tracking-wider px-2 py-0.5 rounded-full"
                   style={{
                     background:
                       item.priority === "Alta"

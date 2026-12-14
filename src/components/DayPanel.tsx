@@ -168,10 +168,10 @@ export function DayPanel({
       <aside className="w-full sm:w-[520px] bg-card h-full overflow-y-auto shadow-2xl border-l border-border">
         <header className="sticky top-0 bg-card/95 backdrop-blur border-b border-border px-5 py-4 flex items-center justify-between z-10">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
               Visão do dia
             </p>
-            <h3 className="font-serif text-xl capitalize truncate">{formatted}</h3>
+            <h3 className="font-serif text-xl first-letter:uppercase truncate">{formatted}</h3>
           </div>
           <button
             onClick={onClose}
@@ -198,7 +198,7 @@ export function DayPanel({
         </div>
 
         {work && (
-          <p className="px-5 pt-3 text-[11px] text-muted-foreground">
+          <p className="px-5 pt-3 text-xs text-muted-foreground">
             <span
               className="inline-block h-2 w-2 rounded-sm align-middle mr-1.5"
               style={{ background: "color-mix(in oklab, var(--pink-bg) 80%, transparent)" }}
@@ -233,7 +233,7 @@ export function DayPanel({
                     {adding !== h && (
                       <button
                         onClick={() => setAdding(h)}
-                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-[color:var(--pink)]"
+                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-[color:var(--pink)]"
                       >
                         <Plus size={12} /> add
                       </button>
@@ -306,7 +306,7 @@ export function DayPanel({
                       {b.label}
                       {b.recurring && <Repeat size={10} className="opacity-90 shrink-0" />}
                     </p>
-                    <p className="text-[10px] uppercase tracking-wide opacity-80">
+                    <p className="text-xs uppercase tracking-wide opacity-80">
                       {b.sub} · {b.durationMin}min
                     </p>
                   </div>
@@ -334,7 +334,7 @@ function Summary({
   return (
     <div className="rounded-lg bg-muted/60 px-3 py-2">
       <div
-        className="flex items-center gap-1 text-[10px] uppercase tracking-wide"
+        className="flex items-center gap-1 text-xs uppercase tracking-wide"
         style={{ color: accent }}
       >
         {icon}

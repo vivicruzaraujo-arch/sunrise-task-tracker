@@ -101,10 +101,10 @@ function ReviewList({ rows, setRows, onSaved }: { rows: Row[]; setRows: (r: Row[
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[color:var(--matcha-pale)] text-[color:var(--matcha-deep)]">
+                  <span className="text-xs uppercase tracking-wider px-2 py-0.5 rounded-full bg-[color:var(--matcha-pale)] text-[color:var(--matcha-deep)]">
                     {d.tag}
                   </span>
-                  {r.note && <span className="text-[10px] text-[color:var(--strawberry)]">{r.note}</span>}
+                  {r.note && <span className="text-xs text-[color:var(--strawberry)]">{r.note}</span>}
                 </div>
                 <p className="text-sm mt-1 break-words">{d.text}</p>
                 {d.detail && <p className="text-xs text-muted-foreground mt-0.5 break-words">{d.detail}</p>}
@@ -404,7 +404,7 @@ export function QuickCapture() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Anotar rápido"
-        className="fixed z-40 right-5 bottom-24 md:bottom-8 h-16 w-16 rounded-full grid place-items-center text-white shadow-lg shadow-[color:var(--strawberry)]/30 bg-[color:var(--strawberry)] hover:scale-105 active:scale-95 transition-transform"
+        className="fixed z-40 right-5 bottom-28 lg:bottom-8 h-16 w-16 rounded-full grid place-items-center text-white shadow-lg shadow-[color:var(--strawberry)]/30 bg-[color:var(--strawberry)] hover:scale-105 active:scale-95 transition-transform"
       >
         <Mic size={26} />
       </button>

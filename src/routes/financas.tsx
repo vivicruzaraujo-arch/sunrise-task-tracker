@@ -216,7 +216,7 @@ function FinancePage() {
             Controle mensal
           </p>
           <h1 className="font-serif text-3xl md:text-5xl mt-2">Finanças</h1>
-          <p className="text-sm text-muted-foreground mt-2 capitalize">
+          <p className="text-sm text-muted-foreground mt-2 first-letter:uppercase">
             {now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
           </p>
         </header>
@@ -606,7 +606,7 @@ function KPI({
   return (
     <div className="card-base p-4">
       <div
-        className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium"
+        className="flex items-center gap-1.5 text-xs uppercase tracking-wider font-medium"
         style={{ color }}
       >
         {icon}

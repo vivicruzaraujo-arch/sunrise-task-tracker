@@ -54,7 +54,7 @@ export function ReadingSection({
 
       <div className="mt-5 grid sm:grid-cols-2 gap-3">
         <div className="rounded-lg bg-[color:var(--teal-soft)]/60 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-[color:var(--teal-deep)]/80">
+          <p className="text-xs uppercase tracking-wide text-[color:var(--teal-deep)]/80">
             Leitura
           </p>
           <p className="font-serif text-lg text-[color:var(--teal-deep)]">
@@ -64,7 +64,7 @@ export function ReadingSection({
         <div className="rounded-lg bg-[color:var(--pink-bg)] p-3 flex items-center gap-3">
           <GraduationCap size={18} className="text-[color:var(--pink)]" />
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-[color:var(--teal-deep)]/80">
+            <p className="text-xs uppercase tracking-wide text-[color:var(--teal-deep)]/80">
               Estudos
             </p>
             <p className="font-serif text-lg">{settings.studyTime}</p>
@@ -73,7 +73,7 @@ export function ReadingSection({
       </div>
 
       <div className="mt-5 rounded-lg border border-border p-4">
-        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
           Livro atual
         </p>
         <p className="font-serif text-lg mt-0.5">{book.title}</p>

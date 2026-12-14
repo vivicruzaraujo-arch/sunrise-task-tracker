@@ -78,12 +78,9 @@ function TodayPage() {
 
   const today = new Date(dateKey + "T00:00:00");
   const isToday = dateKey === todayKey();
-  const formatted = today.toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
+  const weekday = today.toLocaleDateString("pt-BR", { weekday: "long" });
+  const weekdayLabel = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  const dateLabel = today.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <AppLayout>
@@ -99,17 +96,16 @@ function TodayPage() {
             <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--pink)] font-medium">
               {isToday ? "Hoje" : "Visão do dia"}
             </p>
-            <h1 className="font-serif text-3xl md:text-5xl capitalize mt-2 leading-tight">
-              {formatted}
-            </h1>
+            <h1 className="font-serif text-4xl md:text-5xl mt-1 leading-tight">{weekdayLabel}</h1>
+            <p className="text-lg md:text-xl text-muted-foreground mt-1">{dateLabel}</p>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setDateKey((k) => shiftKey(k, -1))}
-              className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted"
+              className="h-11 w-11 grid place-items-center rounded-full bg-card border border-border hover:bg-muted"
               aria-label="Dia anterior"
             >
-              <ChevronLeft size={18} />
+              <ChevronLeft size={22} />
             </button>
             {!isToday && (
               <button
@@ -121,15 +117,15 @@ function TodayPage() {
             )}
             <button
               onClick={() => setDateKey((k) => shiftKey(k, 1))}
-              className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted"
+              className="h-11 w-11 grid place-items-center rounded-full bg-card border border-border hover:bg-muted"
               aria-label="Próximo dia"
             >
-              <ChevronRight size={18} />
+              <ChevronRight size={22} />
             </button>
           </div>
         </header>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-8">
           <Stat
             icon={<CheckCircle2 size={14} />}
             label="Tarefas"
@@ -140,7 +136,7 @@ function TodayPage() {
             icon={<Flame size={14} />}
             label="Calorias"
             value={sum.kcal}
-            accent="var(--pink-soft)"
+            accent="var(--strawberry)"
           />
           <Stat
             icon={<Wallet size={14} />}
@@ -193,13 +189,13 @@ function Stat({
   return (
     <div className="card-base p-4">
       <div
-        className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium"
+        className="flex items-center gap-1.5 text-xs uppercase tracking-wider font-medium"
         style={{ color: accent }}
       >
         {icon}
         {label}
       </div>
-      <p className="font-serif text-2xl mt-1 leading-none">{value}</p>
+      <p className="font-serif text-2xl mt-2 leading-none whitespace-nowrap">{value}</p>
     </div>
   );
 }

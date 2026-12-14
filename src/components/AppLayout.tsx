@@ -65,15 +65,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground">
-      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-border bg-card px-5 py-7 z-20">
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-border bg-card px-5 py-7 z-20">
         <Link to="/" className="block mb-10">
           <h1 className="leading-none">
-            <span className="font-script text-4xl text-[color:var(--strawberry)]">Rotina</span>
+            <span className="font-script text-5xl text-[color:var(--strawberry)]">Rotina</span>
           </h1>
           <p className="font-display text-2xl text-[color:var(--matcha)] -mt-1 tracking-[0.12em]">
             PLANNER
           </p>
-          <p className="font-script text-sm text-[color:var(--strawberry)]/80 mt-1">
+          <p className="font-serif italic text-sm text-[color:var(--strawberry)] mt-2">
             make everyday worth it!
           </p>
         </Link>
@@ -87,13 +87,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-base transition-colors ${
                   active
                     ? "bg-[color:var(--pink-bg)] text-foreground font-medium"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
-                <Icon size={18} className={active ? "text-[color:var(--pink)]" : ""} />
+                <Icon size={20} className={active ? "text-[color:var(--pink)]" : ""} />
                 {item.label}
               </Link>
             );
@@ -119,7 +119,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="md:pl-60 pb-24 md:pb-0 min-h-screen book overflow-x-hidden">
+      <main className="lg:pl-60 pb-28 lg:pb-0 min-h-screen book overflow-x-hidden">
         <div key={pathname} className={`book-page route-turn ${routeTurn.current ? `turn-${routeTurn.current}` : ""}`}>
           {children}
         </div>
@@ -127,8 +127,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <QuickCapture />
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t border-border overflow-x-auto">
-        <ul className="flex min-w-max">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-border overflow-x-auto pb-[env(safe-area-inset-bottom)]">
+        <ul className="flex min-w-max sm:min-w-0 sm:w-full">
           {nav.map((item) => {
             const active =
               item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
@@ -137,13 +137,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <li key={item.to} className="flex-1 min-w-[68px]">
                 <Link
                   to={item.to}
-                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 text-[11px] ${
+                  className={`flex flex-col items-center justify-center gap-1 py-3 px-2 text-xs sm:text-sm ${
                     active
                       ? "text-[color:var(--pink)] font-medium"
                       : "text-muted-foreground"
                   }`}
                 >
-                  <Icon size={20} />
+                  <Icon size={22} />
                   {item.label}
                 </Link>
               </li>
@@ -152,9 +152,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <li className="flex-1 min-w-[68px]">
             <button
               onClick={handleLogout}
-              className="w-full flex flex-col items-center justify-center gap-1 py-2.5 px-2 text-[11px] text-muted-foreground"
+              className="w-full flex flex-col items-center justify-center gap-1 py-3 px-2 text-xs sm:text-sm text-muted-foreground"
             >
-              <LogOut size={20} />
+              <LogOut size={22} />
               Sair
             </button>
           </li>

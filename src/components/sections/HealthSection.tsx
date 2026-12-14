@@ -222,7 +222,7 @@ export function HealthSection({
         {fixed && (
           <div className="rounded-md bg-[color:var(--teal-soft)]/60 p-3 grid sm:grid-cols-2 gap-2 text-xs">
             <label className="flex flex-col gap-1">
-              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+              <span className="text-muted-foreground uppercase tracking-wide text-xs">
                 Frequência
               </span>
               <select
@@ -240,7 +240,7 @@ export function HealthSection({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-muted-foreground uppercase tracking-wide text-[10px]">
+              <span className="text-muted-foreground uppercase tracking-wide text-xs">
                 Termina em
               </span>
               <div className="flex items-center gap-2">

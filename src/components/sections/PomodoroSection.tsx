@@ -111,7 +111,7 @@ export function PomodoroSection() {
           <button
             key={p}
             onClick={() => setPhaseManual(p)}
-            className={`text-[11px] uppercase tracking-wide px-2.5 py-1 rounded-full transition ${
+            className={`text-xs uppercase tracking-wide px-2.5 py-1 rounded-full transition ${
               phase === p
                 ? "bg-[color:var(--pink-bg)] text-foreground font-medium"
                 : "text-muted-foreground hover:bg-muted"

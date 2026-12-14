@@ -48,7 +48,7 @@ function HistoryPage() {
                   className="w-full card-base border-l-pink p-4 flex items-center gap-4 text-left hover:shadow-md transition"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-serif text-lg capitalize">
+                    <p className="font-serif text-lg first-letter:uppercase">
                       {dt.toLocaleDateString("pt-BR", {
                         weekday: "long",
                         day: "2-digit",
@@ -61,7 +61,7 @@ function HistoryPage() {
                         {sum.tasksDone}/{sum.tasksTotal} tarefas
                       </span>
                       <span className="flex items-center gap-1">
-                        <Flame size={12} className="text-[color:var(--pink-soft)]" />
+                        <Flame size={12} className="text-[color:var(--strawberry)]" />
                         {sum.kcal} kcal
                       </span>
                       <span className="flex items-center gap-1">

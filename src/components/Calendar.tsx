@@ -69,10 +69,10 @@ export function Calendar() {
     <div className="card-base p-5 md:p-7">
       <header className="flex items-center justify-between mb-6">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
             Planner mensal
           </p>
-          <h2 className="font-serif text-2xl md:text-3xl capitalize">{monthLabel}</h2>
+          <h2 className="font-serif text-2xl md:text-3xl first-letter:uppercase">{monthLabel}</h2>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -105,7 +105,7 @@ export function Calendar() {
         {WEEKDAYS.map((w) => (
           <div
             key={w}
-            className="text-[11px] uppercase tracking-wider text-muted-foreground text-center font-medium"
+            className="text-xs uppercase tracking-wider text-muted-foreground text-center font-medium"
           >
             {w}
           </div>
