@@ -20,7 +20,6 @@ import {
   useAllDays,
   actions,
   todayKey,
-  EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
   type ExpenseCategory,
   type PaymentMethod,
@@ -34,6 +33,7 @@ import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
 import { topPixRecipients } from "@/lib/pix";
 import { useShowVoucher } from "@/lib/prefs";
+import { useExpenseCategories } from "@/lib/categories";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -143,6 +143,7 @@ function FinancePage() {
 
   const { entries: incomeEntries, missingTable: incomeTableMissing } = useIncomeEntries();
   const showVoucher = useShowVoucher();
+  const { all: categoryOptions } = useExpenseCategories();
   const paymentOptions = showVoucher ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m.key !== "vale");
   const monthIncome = incomeEntries
     .filter((e) => e.date.startsWith(ym) && e.type !== "beneficio")
@@ -621,7 +622,7 @@ function FinancePage() {
                 onChange={(e) => setFxCat(e.target.value as ExpenseCategory)}
                 className="rounded-md border border-input bg-background px-2 py-2 text-sm min-w-0"
               >
-                {EXPENSE_CATEGORIES.map((c) => (
+                {categoryOptions.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
@@ -735,7 +736,7 @@ function FinancePage() {
               onChange={(e) => setInCat(e.target.value as ExpenseCategory)}
               className="rounded-md border border-input bg-background px-2 py-2 text-sm min-w-0"
             >
-              {EXPENSE_CATEGORIES.map((c) => (
+              {categoryOptions.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -848,7 +849,7 @@ function FinancePage() {
                             className="bg-transparent outline-none cursor-pointer pr-1"
                             aria-label={`Categoria de ${e.desc}`}
                           >
-                            {EXPENSE_CATEGORIES.map((c) => (
+                            {[...categoryOptions, ...(categoryOptions.includes(e.category) ? [] : [e.category])].map((c) => (
                               <option key={c} value={c}>
                                 {c}
                               </option>

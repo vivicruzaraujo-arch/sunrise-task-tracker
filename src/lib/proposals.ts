@@ -1,7 +1,7 @@
+import { getAllCategories } from "@/lib/categories";
 import { addIncome, incomeLabel, safeIncomeType } from "@/lib/income";
 import {
   actions,
-  EXPENSE_CATEGORIES,
   getDay,
   PAYMENT_METHODS,
   paymentLabel,
@@ -41,7 +41,7 @@ export function safeMethod(m: unknown): PaymentMethod | undefined {
   return PAYMENT_METHODS.some((p) => p.key === m) ? (m as PaymentMethod) : undefined;
 }
 export function safeCategory(c: unknown): ExpenseCategory {
-  return EXPENSE_CATEGORIES.includes(c as ExpenseCategory) ? (c as ExpenseCategory) : "Outros";
+  return getAllCategories().includes(c as ExpenseCategory) ? (c as ExpenseCategory) : "Outros";
 }
 
 /** Grava um item confirmado usando as mesmas ações do resto do app. */

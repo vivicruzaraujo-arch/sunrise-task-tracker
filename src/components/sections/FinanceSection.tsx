@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import {
   actions,
-  EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
   paymentLabel,
   type Expense,
@@ -36,10 +35,11 @@ function lastMethod(): PaymentMethod {
   return "pix";
 }
 import { SectionCard } from "../SectionCard";
+import { useExpenseCategories } from "@/lib/categories";
 import { getShowVoucher } from "@/lib/prefs";
 
 export const CATEGORY_ICONS: Record<
-  ExpenseCategory,
+  string,
   React.ComponentType<{ size?: number; className?: string }>
 > = {
   Alimentação: UtensilsCrossed,
@@ -68,6 +68,7 @@ export function FinanceSection({
   dateKey: string;
   expenses: Expense[];
 }) {
+  const { all: categoryOptions } = useExpenseCategories();
   const [desc, setDesc] = useState("");
   const [amount, setAmount] = useState("");
   const [cat, setCat] = useState<ExpenseCategory>("Alimentação");
@@ -162,7 +163,7 @@ export function FinanceSection({
             aria-label="Categoria"
             className="min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
           >
-            {EXPENSE_CATEGORIES.map((c) => (
+            {categoryOptions.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>

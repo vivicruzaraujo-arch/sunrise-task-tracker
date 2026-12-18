@@ -5,6 +5,7 @@ import { useSettings, actions } from "@/lib/store";
 import { LogOut, Save } from "lucide-react";
 import { signOut } from "@/lib/auth";
 import { setShowVoucher, useShowVoucher } from "@/lib/prefs";
+import { DEFAULT_EXPENSE_CATEGORIES, addCategory, removeCategory, useExpenseCategories } from "@/lib/categories";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -224,6 +225,8 @@ function SettingsPage() {
           </label>
         </div>
 
+        <CategoriesCard />
+
         <button
           type="button"
           onClick={async () => {
@@ -252,6 +255,89 @@ function SettingsPage() {
         }
       `}</style>
     </AppLayout>
+  );
+}
+
+function CategoriesCard() {
+  const { custom, missingTable } = useExpenseCategories();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    const err = addCategory(name);
+    setError(err);
+    if (!err) setName("");
+  }
+
+  return (
+    <div className="card-base p-6 md:p-8 mt-6">
+      <h3 className="font-serif text-lg mb-1">Categorias de gasto</h3>
+      <p className="text-xs text-muted-foreground mb-4">
+        Crie as suas categorias para usar nos lançamentos. As padrão continuam disponíveis.
+      </p>
+
+      {missingTable && (
+        <p className="mb-4 rounded-xl bg-[color:var(--strawberry-pale)] p-3 text-xs text-[color:var(--strawberry)]">
+          Falta aplicar no Lovable a migration de categorias para salvar as suas categorias.
+        </p>
+      )}
+
+      <form onSubmit={add} className="flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
+          placeholder="Ex.: Pet, Presentes, Viagem"
+          maxLength={30}
+          aria-label="Nome da nova categoria"
+          className="input flex-1 min-w-0"
+        />
+        <button
+          type="submit"
+          className="rounded-xl bg-[color:var(--matcha-deep)] text-white px-4 text-sm disabled:opacity-50"
+          disabled={!name.trim()}
+        >
+          Adicionar
+        </button>
+      </form>
+      {error && <p className="mt-2 text-xs text-[color:var(--strawberry)]">{error}</p>}
+
+      <p className="text-xs uppercase tracking-wider text-muted-foreground mt-5 mb-2">Suas categorias</p>
+      {custom.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma ainda.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {custom.map((c) => (
+            <li
+              key={c}
+              className="inline-flex items-center gap-1 rounded-full bg-[color:var(--matcha-pale)] pl-3 pr-1 py-1 text-sm text-[color:var(--matcha-deep)]"
+            >
+              {c}
+              <button
+                type="button"
+                onClick={() => removeCategory(c)}
+                aria-label={`Remover categoria ${c}`}
+                className="rounded-full p-1 hover:bg-white/60"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="text-xs uppercase tracking-wider text-muted-foreground mt-5 mb-2">Padrão</p>
+      <ul className="flex flex-wrap gap-2">
+        {DEFAULT_EXPENSE_CATEGORIES.map((c) => (
+          <li key={c} className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground">
+            {c}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

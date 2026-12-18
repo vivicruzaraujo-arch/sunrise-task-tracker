@@ -59,18 +59,8 @@ export interface FoodItem {
   name: string;
   kcal: number;
 }
-export type ExpenseCategory =
-  | "Alimentação"
-  | "Carro"
-  | "Lazer"
-  | "Saúde"
-  | "Estudos"
-  | "Fitness"
-  | "Beleza"
-  | "Casa"
-  | "Família"
-  | "Obra"
-  | "Outros";
+// Categorias padrão + as criadas pela pessoa (ver categories.ts).
+export type ExpenseCategory = string;
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Alimentação",
   "Carro",
