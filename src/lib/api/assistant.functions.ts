@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Proposal } from "@/lib/proposals";
 
 const CATEGORIES =
-  "Alimentação, Carro, Lazer, Saúde, Estudos, Fitness, Beleza, Casa, Outros";
+  "Alimentação, Carro, Lazer, Saúde, Estudos, Fitness, Beleza, Casa, Família, Outros";
 
 const ITEM_SCHEMA = `Cada item da lista é UM destes formatos:
 {"kind":"task","title":string,"date":"YYYY-MM-DD","time":"HH:MM"|null,"priority":"Alta"|"Média"|"Baixa","taskKind":"work"|"personal","notes":string|null}
