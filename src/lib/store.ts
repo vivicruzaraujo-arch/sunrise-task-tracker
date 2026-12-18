@@ -101,6 +101,7 @@ export interface Expense {
   amount: number;
   category: ExpenseCategory;
   method?: PaymentMethod;
+  note?: string;
 }
 export interface ReadingDay {
   pages: number;
@@ -461,6 +462,7 @@ async function hydrate(userId: string) {
         method: ((g as { forma_pagamento?: string | null }).forma_pagamento ?? undefined) as
           | PaymentMethod
           | undefined,
+        note: (g as { observacao?: string | null }).observacao || undefined,
       });
     }
     for (const a of agua.data ?? []) {
@@ -1069,11 +1071,18 @@ export const actions = {
       const d = ensureDay(key);
       d.expenses = d.expenses.map((x) => (x.id === id ? { ...x, ...patch } : x));
     });
-    const row: { descricao?: string; valor?: number; categoria?: string; forma_pagamento?: string | null } = {};
+    const row: {
+      descricao?: string;
+      valor?: number;
+      categoria?: string;
+      forma_pagamento?: string | null;
+      observacao?: string | null;
+    } = {};
     if (patch.desc !== undefined) row.descricao = patch.desc;
     if (patch.amount !== undefined) row.valor = patch.amount;
     if (patch.category !== undefined) row.categoria = patch.category;
     if ("method" in patch) row.forma_pagamento = patch.method ?? null;
+    if ("note" in patch) row.observacao = patch.note?.trim() || null;
     supabase
       .from("gastos")
       .update(row as never)
@@ -1082,6 +1091,8 @@ export const actions = {
         if (!error) return;
         if (/forma_pagamento/i.test(error.message)) {
           toast.error("Falta aplicar a atualização do banco (forma de pagamento) no Lovable.");
+        } else if (/observacao/i.test(error.message)) {
+          toast.error("Falta aplicar a atualização do banco (nota) no Lovable.");
         } else toastErr("Editar gasto", error);
       });
   },

@@ -80,6 +80,7 @@ function FinancePage() {
       desc: string;
       category: string;
       method?: PaymentMethod;
+      note?: string;
     }[] = [];
     for (const [k, d] of Object.entries(days)) {
       if (!k.startsWith(ym)) continue;
@@ -91,6 +92,7 @@ function FinancePage() {
           desc: e.desc,
           category: e.category || "Outros",
           method: e.method,
+          note: e.note,
         });
       }
     }
@@ -872,6 +874,17 @@ function FinancePage() {
                             ))}
                           </select>
                         </label>
+                        <input
+                          key={`${e.id}-${e.note ?? ""}`}
+                          defaultValue={e.note ?? ""}
+                          placeholder="Adicionar nota"
+                          aria-label={`Nota de ${e.desc}`}
+                          onBlur={(ev) => {
+                            const v = ev.target.value.trim();
+                            if (v !== (e.note ?? "")) actions.updateExpense(e.date, e.id, { note: v || undefined });
+                          }}
+                          className="mt-1 block w-full bg-transparent text-xs text-muted-foreground outline-none border-b border-transparent focus:border-[color:var(--matcha-soft)] placeholder:text-muted-foreground/60"
+                        />
                       </div>
                       <span className="font-medium whitespace-nowrap">R$ {e.amount.toFixed(2)}</span>
                       <button
