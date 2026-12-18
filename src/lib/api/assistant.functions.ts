@@ -191,7 +191,8 @@ export const readStatementText = createServerFn({ method: "POST" })
     const system = statementSystem(
       data,
       "o texto copiado de um extrato em PDF (cada linha costuma ser uma movimentação)",
-    );
+    ) +
+      "\nNo texto de extratos de bancos (ex.: Banco do Brasil), (+) é entrada e (-) é saída. Ignore linhas de saldo (\"Saldo do dia\", \"Saldo Anterior\", \"S A L D O\", \"Saldo\"), limites, taxas, juros, IOF, CET, ofertas de crédito e a seção de lançamentos futuros e aplicações.";
     const res = await askJson<{
       items: Array<{
         date: string;
@@ -205,8 +206,8 @@ export const readStatementText = createServerFn({ method: "POST" })
       }>;
     }>({
       system,
-      content: [{ type: "text" as const, text: `Extraia as movimentações deste extrato:\n\n${data.text}` }],
-      maxTokens: 4000,
+      content: [{ type: "text" as const, text: `Extraia as movimentações deste trecho do extrato:\n\n${data.text}` }],
+      maxTokens: 6000,
     });
     return { items: Array.isArray(res.items) ? res.items : [] };
   });

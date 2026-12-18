@@ -4,7 +4,7 @@
 //   caminho dos prints.
 
 export type PdfStatement =
-  | { kind: "text"; text: string; pages: number }
+  | { kind: "text"; pages: string[]; numPages: number }
   | { kind: "images"; images: Array<{ mediaType: string; base64: string }>; pages: number; truncated: boolean };
 
 const MAX_IMAGE_PAGES = 6;
@@ -17,8 +17,9 @@ export async function readPdfStatement(file: File): Promise<PdfStatement> {
 
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 
-  let text = "";
+  const pageTexts: string[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
+    let text = "";
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
     let lastY: number | null = null;
@@ -30,11 +31,11 @@ export async function readPdfStatement(file: File): Promise<PdfStatement> {
       text += item.str;
       lastY = y;
     }
-    text += "\n";
+    pageTexts.push(text.replace(/\n{3,}/g, "\n\n").trim());
   }
 
-  if (text.replace(/\s/g, "").length >= MIN_TEXT_CHARS) {
-    return { kind: "text", text: text.replace(/\n{3,}/g, "\n\n").trim(), pages: doc.numPages };
+  if (pageTexts.join("").replace(/\s/g, "").length >= MIN_TEXT_CHARS) {
+    return { kind: "text", pages: pageTexts.filter((t) => t.length > 0), numPages: doc.numPages };
   }
 
   // PDF escaneado: desenha cada página num canvas.

@@ -485,7 +485,11 @@ function StatementTab({ onDone }: { onDone: () => void }) {
       const pdf = await readPdfStatement(f);
       let items: StatementItem[];
       if (pdf.kind === "text") {
-        items = (await readStatementText({ data: { text: pdf.text.slice(0, 60_000), today: todayKey() } })).items;
+        // Uma chamada por página: a resposta de um extrato inteiro passa do limite da IA.
+        const parts = await Promise.all(
+          pdf.pages.map((t) => readStatementText({ data: { text: t.slice(0, 60_000), today: todayKey() } })),
+        );
+        items = parts.flatMap((r) => r.items);
       } else {
         if (pdf.truncated) toast("O PDF tem mais de 6 páginas; li só as 6 primeiras.");
         items = (await readStatementImages({ data: { images: pdf.images, today: todayKey() } })).items;
