@@ -34,6 +34,7 @@ function lastMethod(): PaymentMethod {
   return "pix";
 }
 import { SectionCard } from "../SectionCard";
+import { getShowVoucher } from "@/lib/prefs";
 
 export const CATEGORY_ICONS: Record<
   ExpenseCategory,
@@ -167,7 +168,7 @@ export function FinanceSection({
             aria-label="Forma de pagamento"
             className="min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm"
           >
-            {PAYMENT_METHODS.map((m) => (
+            {PAYMENT_METHODS.filter((m) => m.key !== "vale" || getShowVoucher()).map((m) => (
               <option key={m.key} value={m.key}>
                 {m.label}
               </option>

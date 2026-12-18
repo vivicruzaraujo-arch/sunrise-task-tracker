@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { useSettings, actions } from "@/lib/store";
 import { LogOut, Save } from "lucide-react";
 import { signOut } from "@/lib/auth";
+import { setShowVoucher, useShowVoucher } from "@/lib/prefs";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -20,6 +21,7 @@ function SettingsPage() {
   const settings = useSettings();
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(false);
+  const showVoucher = useShowVoucher();
 
   useEffect(() => {
     setForm(settings);
@@ -203,6 +205,24 @@ function SettingsPage() {
             )}
           </div>
         </form>
+
+        <div className="card-base p-6 md:p-8 mt-6">
+          <h3 className="font-serif text-lg mb-3">Finanças</h3>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showVoucher}
+              onChange={(e) => setShowVoucher(e.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
+            <span>
+              <span className="block">Mostrar o voucher (Caju) nas finanças</span>
+              <span className="block text-xs text-muted-foreground mt-1">
+                Desligado, o cartão do Caju e a forma “Voucher (Caju)” somem das finanças. Os gastos com voucher continuam fora do seu dinheiro. Vale só neste aparelho.
+              </span>
+            </span>
+          </label>
+        </div>
 
         <button
           type="button"

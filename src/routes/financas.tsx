@@ -33,6 +33,7 @@ import { buildMonthRows, shiftYm, ymLabel } from "@/lib/month-summary";
 import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
 import { topPixRecipients } from "@/lib/pix";
+import { useShowVoucher } from "@/lib/prefs";
 
 
 export const Route = createFileRoute("/financas")({
@@ -137,6 +138,8 @@ function FinancePage() {
   });
 
   const { entries: incomeEntries, missingTable: incomeTableMissing } = useIncomeEntries();
+  const showVoucher = useShowVoucher();
+  const paymentOptions = showVoucher ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m.key !== "vale");
   const monthIncome = incomeEntries
     .filter((e) => e.date.startsWith(ym) && e.type !== "beneficio")
     .sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -387,6 +390,7 @@ function FinancePage() {
           </div>
         </div>
 
+        {showVoucher && (
         <CajuCard
           balance={voucherBalance}
           monthIn={voucherMonthIn}
@@ -405,12 +409,13 @@ function FinancePage() {
               });
           }}
         />
+        )}
 
         <CategoryPie data={byCategory} total={totalMonthSpent} />
 
         <TopPix month={topPixMonth} all={topPixAll} />
 
-        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} />
+        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} showVoucher={showVoucher} />
 
         {/* Total geral gasto no mês */}
         <div className="card-base border-l-pink-soft p-5 md:p-6 mb-6">
@@ -769,7 +774,7 @@ function FinancePage() {
           </header>
           {allMonthExpenses.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-4">
-              {[...PAYMENT_METHODS, { key: undefined, label: "Não informado" }].map((m) => {
+              {[...paymentOptions, { key: undefined, label: "Não informado" }].map((m) => {
                 const total = allMonthExpenses
                   .filter((e) => e.method === m.key)
                   .reduce((sum, e) => sum + e.amount, 0);
@@ -833,7 +838,7 @@ function FinancePage() {
                             aria-label={`Forma de pagamento de ${e.desc}`}
                           >
                             <option value="">Como pagou?</option>
-                            {PAYMENT_METHODS.map((m) => (
+                            {paymentOptions.map((m) => (
                               <option key={m.key} value={m.key}>
                                 {m.label}
                               </option>

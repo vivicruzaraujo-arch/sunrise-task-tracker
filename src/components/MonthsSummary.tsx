@@ -10,10 +10,12 @@ export function MonthsSummary({
   rows,
   selectedYm,
   onSelect,
+  showVoucher = true,
 }: {
   rows: MonthRow[];
   selectedYm: string;
   onSelect: (ym: string) => void;
+  showVoucher?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? rows : rows.slice(0, 12);
@@ -98,7 +100,7 @@ export function MonthsSummary({
                       <span>
                         dia a dia {brl(r.gastosDia)} · fixos {brl(r.fixos)} · parcelas {brl(r.parcelas)}
                       </span>
-                      {(r.cajuRecebido > 0 || r.cajuGasto > 0) && (
+                      {showVoucher && (r.cajuRecebido > 0 || r.cajuGasto > 0) && (
                         <span>
                           Caju: recebeu {brl(r.cajuRecebido)}, usou {brl(r.cajuGasto)}
                         </span>
