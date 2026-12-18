@@ -34,6 +34,7 @@ import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
 import { topPixRecipients } from "@/lib/pix";
 import { useShowVoucher } from "@/lib/prefs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export const Route = createFileRoute("/financas")({
@@ -62,6 +63,7 @@ function FinancePage() {
   const now = new Date();
   const nowYm = monthKey(now);
   const [selYm, setSelYm] = useState(nowYm);
+  const [aba, setAba] = useState<"lancamentos" | "graficos">("lancamentos");
   const ym = selYm;
   const [sy, sm] = ym.split("-").map(Number);
   const selIdx = sy * 12 + (sm - 1);
@@ -329,6 +331,13 @@ function FinancePage() {
           </div>
         </header>
 
+        <Tabs value={aba} onValueChange={(v) => setAba(v as "lancamentos" | "graficos")} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsTrigger value="lancamentos">Lançamentos</TabsTrigger>
+            <TabsTrigger value="graficos">Gráficos</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="lancamentos" className="mt-0">
         {/* Hero — saldo do dia */}
         <div className="card-base border-l-pink p-6 md:p-8 mb-6">
           <p className="text-xs uppercase tracking-wider text-[color:var(--pink)] font-medium">
@@ -410,12 +419,6 @@ function FinancePage() {
           }}
         />
         )}
-
-        <CategoryPie data={byCategory} total={totalMonthSpent} />
-
-        <TopPix month={topPixMonth} all={topPixAll} />
-
-        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} showVoucher={showVoucher} />
 
         {/* Total geral gasto no mês */}
         <div className="card-base border-l-pink-soft p-5 md:p-6 mb-6">
@@ -860,6 +863,17 @@ function FinancePage() {
             </ul>
           )}
         </section>
+          </TabsContent>
+
+          <TabsContent value="graficos" className="mt-0">
+        <CategoryPie data={byCategory} total={totalMonthSpent} />
+
+        <TopPix month={topPixMonth} all={topPixAll} />
+
+        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} showVoucher={showVoucher} />
+
+          </TabsContent>
+        </Tabs>
       </div>
     </AppLayout>
   );
