@@ -24,7 +24,7 @@ export function TopPix({
         <div className="inline-flex rounded-full bg-[color:var(--matcha-pale)] p-1 text-xs">
           {(
             [
-              ["month", "Este mês"],
+              ["month", "Meses escolhidos"],
               ["all", "Todo o período"],
             ] as const
           ).map(([value, label]) => (
@@ -44,7 +44,7 @@ export function TopPix({
 
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground mt-4">
-          Nenhum Pix enviado {scope === "month" ? "neste mês" : "até agora"}. Lance com a forma “Pix” ou importe o extrato.
+          Nenhum Pix enviado {scope === "month" ? "nos meses escolhidos" : "até agora"}. Lance com a forma “Pix” ou importe o extrato.
         </p>
       ) : (
         <ol className="mt-4 space-y-3">

@@ -4,8 +4,8 @@
 export interface MonthSummaryInput {
   days: Record<string, { expenses: Array<{ amount: number | string; category?: string; method?: string }> }>;
   incomeEntries: Array<{ amount: number; type: string; date: string }>;
-  fixedExpenses: Array<{ amount: number | string }>;
-  installments: Array<{ totalAmount: number; installments: number; startMonth: string }>;
+  fixedExpenses: Array<{ amount: number | string; category?: string }>;
+  installments: Array<{ totalAmount: number; installments: number; startMonth: string; category?: string }>;
   // Renda digitada em "Mês atual": só existe para o mês atual.
   income: number;
   currentYm: string;
@@ -21,7 +21,7 @@ export interface MonthRow {
   saldo: number; // entradas - gastos
   cajuRecebido: number;
   cajuGasto: number;
-  categorias: Record<string, number>;
+  categorias: Record<string, number>; // gastos do dia a dia + fixos + parcelas, por categoria
 }
 
 export function ymIndex(ym: string): number {
@@ -37,6 +37,12 @@ export function ymFromIndex(idx: number): string {
 
 export function shiftYm(ym: string, delta: number): string {
   return ymFromIndex(ymIndex(ym) + delta);
+}
+
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export function ymShort(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MESES[m - 1]}/${String(y).slice(2)}`;
 }
 
 export function ymLabel(ym: string): string {
@@ -108,10 +114,18 @@ export function buildMonthRows(input: MonthSummaryInput): MonthRow[] {
     const r = byYm.get(ym) ?? emptyRow(ym);
     if (ym === input.currentYm) r.entradas += input.income;
     r.fixos = fixedTotal;
+    for (const f of input.fixedExpenses) {
+      const c = f.category || "Outros";
+      r.categorias[c] = (r.categorias[c] || 0) + (Number(f.amount) || 0);
+    }
     r.parcelas = input.installments.reduce((s, it) => {
       if (!it.startMonth || it.installments <= 0) return s;
       const parcel = idx - ymIndex(it.startMonth) + 1;
-      return parcel >= 1 && parcel <= it.installments ? s + it.totalAmount / it.installments : s;
+      if (parcel < 1 || parcel > it.installments) return s;
+      const value = it.totalAmount / it.installments;
+      const c = it.category || "Outros";
+      r.categorias[c] = (r.categorias[c] || 0) + value;
+      return s + value;
     }, 0);
     r.entradas = round2(r.entradas);
     r.gastos = round2(r.gastosDia + r.fixos + r.parcelas);

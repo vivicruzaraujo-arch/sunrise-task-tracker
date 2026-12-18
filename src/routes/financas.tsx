@@ -29,7 +29,7 @@ import {
 } from "@/lib/store";
 import { categoryIcon } from "@/components/sections/FinanceSection";
 import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
-import { buildMonthRows, shiftYm, ymLabel } from "@/lib/month-summary";
+import { buildMonthRows, shiftYm, ymLabel, ymShort } from "@/lib/month-summary";
 import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
 import { topPixRecipients } from "@/lib/pix";
@@ -209,7 +209,6 @@ function FinancePage() {
 
   const [confirmation, setConfirmation] = useState(false);
 
-  const topPixMonth = useMemo(() => topPixRecipients(allMonthExpenses), [allMonthExpenses]);
   const topPixAll = useMemo(
     () =>
       topPixRecipients(
@@ -222,6 +221,10 @@ function FinancePage() {
     [days],
   );
 
+  // Gráficos: meses escolhidos pela pessoa (começa no mês atual).
+  const [chartMonths, setChartMonths] = useState<string[]>([nowYm]);
+  const chartSet = useMemo(() => new Set(chartMonths), [chartMonths]);
+
   const monthRows = useMemo(
     () =>
       buildMonthRows({
@@ -233,6 +236,27 @@ function FinancePage() {
         currentYm: nowYm,
       }),
     [days, incomeEntries, settings.fixedExpenses, installmentsList, settings.income, nowYm],
+  );
+
+  const chartRows = useMemo(() => monthRows.filter((r) => chartSet.has(r.ym)), [monthRows, chartSet]);
+  const chartCategories = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const r of chartRows) for (const [k, v] of Object.entries(r.categorias)) m[k] = (m[k] || 0) + v;
+    return Object.entries(m)
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [chartRows]);
+  const chartTotal = chartRows.reduce((s, r) => s + r.gastos, 0);
+  const chartTopPix = useMemo(
+    () =>
+      topPixRecipients(
+        Object.entries(days)
+          .filter(([k]) => chartSet.has(k.slice(0, 7)))
+          .flatMap(([, d]) => d.expenses)
+          .map((e) => ({ desc: e.desc, amount: Number(e.amount) || 0, method: e.method })),
+      ),
+    [days, chartSet],
   );
 
   function saveTotals(e: React.FormEvent) {
@@ -866,16 +890,84 @@ function FinancePage() {
           </TabsContent>
 
           <TabsContent value="graficos" className="mt-0">
-        <CategoryPie data={byCategory} total={totalMonthSpent} />
+        <MonthPicker
+          months={monthRows.map((r) => r.ym)}
+          selected={chartMonths}
+          onChange={setChartMonths}
+        />
 
-        <TopPix month={topPixMonth} all={topPixAll} />
+        <CategoryPie data={chartCategories} total={chartTotal} />
 
-        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} showVoucher={showVoucher} />
+        <TopPix month={chartTopPix} all={topPixAll} />
+
+        <MonthsSummary
+          rows={chartRows}
+          selectedYm={ym}
+          onSelect={setSelYm}
+          showVoucher={showVoucher}
+        />
 
           </TabsContent>
         </Tabs>
       </div>
     </AppLayout>
+  );
+}
+
+function MonthPicker({
+  months,
+  selected,
+  onChange,
+}: {
+  months: string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const allOn = months.length > 0 && months.every((m) => selected.includes(m));
+  function toggle(ym: string) {
+    if (selected.includes(ym)) {
+      if (selected.length > 1) onChange(selected.filter((m) => m !== ym));
+    } else {
+      onChange([...selected, ym]);
+    }
+  }
+  return (
+    <div className="card-base p-4 md:p-5 mb-6">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-sm font-medium">Meses no gráfico</p>
+        <button
+          type="button"
+          onClick={() => onChange(allOn ? months.slice(0, 1) : [...months])}
+          className="text-xs underline text-[color:var(--matcha-deep)]"
+        >
+          {allOn ? "só o mais recente" : "todos"}
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {months.map((ym) => {
+          const on = selected.includes(ym);
+          return (
+            <button
+              key={ym}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(ym)}
+              className={`rounded-full px-3 py-1 text-xs border transition-colors ${
+                on
+                  ? "bg-[color:var(--strawberry-pale)] border-[color:var(--strawberry)] text-foreground"
+                  : "border-border text-muted-foreground"
+              }`}
+            >
+              {ymShort(ym)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground mt-3">
+        {selected.length} {selected.length === 1 ? "mês escolhido" : "meses escolhidos"}. Toque para marcar ou
+        desmarcar; pelo menos um fica marcado.
+      </p>
+    </div>
   );
 }
 
