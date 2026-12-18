@@ -31,6 +31,8 @@ import { categoryIcon } from "@/components/sections/FinanceSection";
 import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
 import { buildMonthRows, shiftYm, ymLabel } from "@/lib/month-summary";
 import { MonthsSummary } from "@/components/MonthsSummary";
+import { TopPix } from "@/components/TopPix";
+import { topPixRecipients } from "@/lib/pix";
 
 
 export const Route = createFileRoute("/financas")({
@@ -201,6 +203,19 @@ function FinancePage() {
   const [inCat, setInCat] = useState<ExpenseCategory>("Outros");
 
   const [confirmation, setConfirmation] = useState(false);
+
+  const topPixMonth = useMemo(() => topPixRecipients(allMonthExpenses), [allMonthExpenses]);
+  const topPixAll = useMemo(
+    () =>
+      topPixRecipients(
+        Object.values(days).flatMap((d) => d.expenses).map((e) => ({
+          desc: e.desc,
+          amount: Number(e.amount) || 0,
+          method: e.method,
+        })),
+      ),
+    [days],
+  );
 
   const monthRows = useMemo(
     () =>
@@ -392,6 +407,8 @@ function FinancePage() {
         />
 
         <CategoryPie data={byCategory} total={totalMonthSpent} />
+
+        <TopPix month={topPixMonth} all={topPixAll} />
 
         <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} />
 
