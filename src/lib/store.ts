@@ -69,6 +69,7 @@ export type ExpenseCategory =
   | "Beleza"
   | "Casa"
   | "Família"
+  | "Obra"
   | "Outros";
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Alimentação",
@@ -80,6 +81,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Beleza",
   "Casa",
   "Família",
+  "Obra",
   "Outros",
 ];
 export type PaymentMethod = "pix" | "credito" | "debito" | "vale" | "dinheiro";

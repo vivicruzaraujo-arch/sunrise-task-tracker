@@ -13,6 +13,7 @@ import {
   Sparkles,
   Home,
   Users,
+  Hammer,
 } from "lucide-react";
 import {
   actions,
@@ -50,6 +51,7 @@ export const CATEGORY_ICONS: Record<
   Beleza: Sparkles,
   Casa: Home,
   Família: Users,
+  Obra: Hammer,
   Outros: Package,
 };
 
