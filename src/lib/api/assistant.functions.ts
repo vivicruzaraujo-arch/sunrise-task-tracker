@@ -130,19 +130,8 @@ Responda APENAS com JSON: {"items":[{"category":string,"label":string}]} na MESM
 // ---------------------------------------------------------------------------
 // 4) Print do extrato (Caju ou qualquer app): lê as compras da imagem
 // ---------------------------------------------------------------------------
-export const readStatementImages = createServerFn({ method: "POST" })
-  .inputValidator(
-    z.object({
-      images: z
-        .array(z.object({ mediaType: z.string(), base64: z.string().max(7_000_000) }))
-        .min(1)
-        .max(6),
-      today: z.string(),
-    }),
-  )
-  .handler(async ({ data }) => {
-    const { askJson } = await import("./ai.server");
-    const system = `Você lê prints (capturas de tela) de extratos de apps de banco e de cartões de benefício brasileiros (Caju, Flash, VR, Alelo, Pluxee, Nubank etc.).
+function statementSystem(data: { today: string }, what: string): string {
+  return `Você lê ${what} de extratos de apps de banco e de cartões de benefício brasileiros (Caju, Flash, VR, Alelo, Pluxee, Nubank etc.).
 Hoje é ${data.today}. Datas como "Hoje", "Ontem", "12 dez" ou "12/12" devem virar datas completas YYYY-MM-DD (se o mês for depois do mês atual, é do ano passado).
 Regras:
 - Liste compras/pagamentos/saídas com "direction":"saida".
@@ -158,6 +147,21 @@ Regras:
 - Se não der para ler a data de uma compra, use a data da compra anterior na lista.
 - "method": "vale" para apps de benefício (Caju, Flash, VR, Alelo, Pluxee); em banco, "pix" se a linha disser Pix, "credito" se for fatura/cartão de crédito, "debito" se for compra no débito; senão null.
 Responda APENAS com JSON: {"items":[{"direction":"saida"|"entrada","date":"YYYY-MM-DD","label":string,"amount":number,"category":string|null,"source":string|null,"method":string|null,"incomeType":string|null}]}`;
+}
+
+export const readStatementImages = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      images: z
+        .array(z.object({ mediaType: z.string(), base64: z.string().max(7_000_000) }))
+        .min(1)
+        .max(6),
+      today: z.string(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const system = statementSystem(data, "prints (capturas de tela)");
     const content = [
       ...data.images.map((img) => ({
         type: "image" as const,
@@ -177,6 +181,33 @@ Responda APENAS com JSON: {"items":[{"direction":"saida"|"entrada","date":"YYYY-
         incomeType?: string | null;
       }>;
     }>({ system, content, maxTokens: 4000 });
+    return { items: Array.isArray(res.items) ? res.items : [] };
+  });
+
+export const readStatementText = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ text: z.string().min(1).max(60_000), today: z.string() }))
+  .handler(async ({ data }) => {
+    const { askJson } = await import("./ai.server");
+    const system = statementSystem(
+      data,
+      "o texto copiado de um extrato em PDF (cada linha costuma ser uma movimentação)",
+    );
+    const res = await askJson<{
+      items: Array<{
+        date: string;
+        label: string;
+        amount: number;
+        category: string;
+        source: string | null;
+        method: string | null;
+        direction?: "saida" | "entrada";
+        incomeType?: string | null;
+      }>;
+    }>({
+      system,
+      content: [{ type: "text" as const, text: `Extraia as movimentações deste extrato:\n\n${data.text}` }],
+      maxTokens: 4000,
+    });
     return { items: Array.isArray(res.items) ? res.items : [] };
   });
 

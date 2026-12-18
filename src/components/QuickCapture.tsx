@@ -9,7 +9,9 @@ import {
   categorizeTransactions,
   classifyCredits,
   readStatementImages,
+  readStatementText,
 } from "@/lib/api/assistant.functions";
+import { readPdfStatement } from "@/lib/pdf-statement";
 import { getIncomeEntries, safeIncomeType, useIncomeEntries } from "@/lib/income";
 import { applyProposal, describeProposal, safeCategory, type Proposal } from "@/lib/proposals";
 import {
@@ -390,6 +392,8 @@ function creditRows(credits: CreditTx[], salaryTyped: boolean): Row[] {
   });
 }
 
+type StatementItem = Awaited<ReturnType<typeof readStatementImages>>["items"][number];
+
 function StatementTab({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState<"file" | "print" | null>(null);
   const [fileName, setFileName] = useState("");
@@ -400,6 +404,7 @@ function StatementTab({ onDone }: { onDone: () => void }) {
 
   async function onFile(f?: File) {
     if (!f) return;
+    if (f.name.toLowerCase().endsWith(".pdf")) return onPdf(f);
     setFileName(f.name);
     setBusy("file");
     try {
@@ -441,6 +446,58 @@ function StatementTab({ onDone }: { onDone: () => void }) {
     }
   }
 
+  function applyStatementItems(items: StatementItem[]) {
+    const valid = items.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.amount) > 0);
+    const outs: ReadTx[] = valid
+      .filter((t) => t.direction !== "entrada")
+      .map((t) => ({
+        date: t.date,
+        description: t.label,
+        amount: Math.round(Number(t.amount) * 100) / 100,
+        label: t.source ? `${t.label} (${t.source})` : t.label,
+        category: t.category ?? undefined,
+        // Print do Caju (ou outro vale) vira Voucher; linha com Pix vira Pix etc.
+        method: detectMethod(t.label, { source: t.source, aiGuess: t.method }),
+      }));
+    const ins: CreditTx[] = valid
+      .filter((t) => t.direction === "entrada")
+      .map((t) => {
+        const type = t.incomeType ?? "outros";
+        return {
+          date: t.date,
+          amount: Math.round(Number(t.amount) * 100) / 100,
+          label: t.source ? `${t.label} (${t.source})` : t.label,
+          type,
+          isIncome: !(type in NOT_INCOME_NOTE),
+        };
+      });
+    if (!outs.length && !ins.length)
+      toast("Não encontrei movimentações nesse arquivo. Tente um print mais nítido ou um arquivo melhor.");
+    if (outs.length || ins.length)
+      toast(`Encontrei ${ins.length} ${ins.length === 1 ? "entrada" : "entradas"} e ${outs.length} ${outs.length === 1 ? "gasto" : "gastos"}.`);
+    setRows([...creditRows(ins, settings.income > 0), ...toRows(outs)]);
+  }
+
+  async function onPdf(f: File) {
+    setFileName(f.name);
+    setBusy("file");
+    try {
+      const pdf = await readPdfStatement(f);
+      let items: StatementItem[];
+      if (pdf.kind === "text") {
+        items = (await readStatementText({ data: { text: pdf.text.slice(0, 60_000), today: todayKey() } })).items;
+      } else {
+        if (pdf.truncated) toast("O PDF tem mais de 6 páginas; li só as 6 primeiras.");
+        items = (await readStatementImages({ data: { images: pdf.images, today: todayKey() } })).items;
+      }
+      applyStatementItems(items);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui ler o PDF.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onPrints(list: FileList | null) {
     const files = Array.from(list ?? []).slice(0, 6);
     if (!files.length) return;
@@ -450,35 +507,7 @@ function StatementTab({ onDone }: { onDone: () => void }) {
       // Prints são compridos: lado maior até 1800px para as letras ficarem legíveis.
       const images = await Promise.all(files.map((f) => imageToBase64(f, 1800)));
       const res = await readStatementImages({ data: { images, today: todayKey() } });
-      const valid = res.items.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.amount) > 0);
-      const outs: ReadTx[] = valid
-        .filter((t) => t.direction !== "entrada")
-        .map((t) => ({
-          date: t.date,
-          description: t.label,
-          amount: Math.round(Number(t.amount) * 100) / 100,
-          label: t.source ? `${t.label} (${t.source})` : t.label,
-          category: t.category ?? undefined,
-          // Print do Caju (ou outro vale) vira Voucher; linha com Pix vira Pix etc.
-          method: detectMethod(t.label, { source: t.source, aiGuess: t.method }),
-        }));
-      const ins: CreditTx[] = valid
-        .filter((t) => t.direction === "entrada")
-        .map((t) => {
-          const type = t.incomeType ?? "outros";
-          return {
-            date: t.date,
-            amount: Math.round(Number(t.amount) * 100) / 100,
-            label: t.source ? `${t.label} (${t.source})` : t.label,
-            type,
-            isIncome: !(type in NOT_INCOME_NOTE),
-          };
-        });
-      if (!outs.length && !ins.length)
-        toast("Não encontrei movimentações nesse print. Tente um print mais nítido da tela de extrato.");
-      if (outs.length || ins.length)
-        toast(`Encontrei ${ins.length} ${ins.length === 1 ? "entrada" : "entradas"} e ${outs.length} ${outs.length === 1 ? "gasto" : "gastos"}.`);
-      setRows([...creditRows(ins, settings.income > 0), ...toRows(outs)]);
+      applyStatementItems(res.items);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não consegui ler o print.");
     } finally {
@@ -490,7 +519,7 @@ function StatementTab({ onDone }: { onDone: () => void }) {
     <div>
       <p className="text-xs text-muted-foreground">
         <b>Caju e outros apps:</b> tire print da tela de extrato (pode mandar vários de uma vez).{" "}
-        <b>Nubank:</b> exporte a fatura ou o extrato em .csv. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b>. Gastos
+        <b>Nubank:</b> exporte a fatura ou o extrato em .csv. <b>Caixa e XP:</b> baixe o extrato em <b>.ofx</b>. <b>Qualquer banco:</b> o extrato em <b>.pdf</b> também serve. Gastos
         e entradas e entradas (salário, Pix recebido) que você já lançou aparecem desmarcados; transferências entre suas contas e estornos também.
       </p>
       {missingTable && (
@@ -516,10 +545,10 @@ function StatementTab({ onDone }: { onDone: () => void }) {
       </label>
       <label className="mt-2 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[color:var(--matcha-soft)] p-4 text-sm text-[color:var(--matcha-deep)] cursor-pointer hover:bg-[color:var(--matcha-pale)]/50">
         {busy === "file" ? <Loader2 size={18} className="animate-spin" /> : <Receipt size={18} />}
-        {busy === "file" ? "Lendo e organizando…" : "Escolher arquivo do banco (.csv, .ofx)"}
+        {busy === "file" ? "Lendo e organizando…" : "Escolher arquivo do banco (.csv, .ofx, .pdf)"}
         <input
           type="file"
-          accept=".csv,.ofx,text/csv"
+          accept=".csv,.ofx,.pdf,text/csv,application/pdf"
           hidden
           disabled={!!busy}
           onChange={(e) => {

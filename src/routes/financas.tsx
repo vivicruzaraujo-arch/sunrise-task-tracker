@@ -9,6 +9,8 @@ import {
   PiggyBank,
   Save,
   CreditCard,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { AppLayout } from "@/components/AppLayout";
@@ -27,6 +29,8 @@ import {
 } from "@/lib/store";
 import { categoryIcon } from "@/components/sections/FinanceSection";
 import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
+import { buildMonthRows, shiftYm, ymLabel } from "@/lib/month-summary";
+import { MonthsSummary } from "@/components/MonthsSummary";
 
 
 export const Route = createFileRoute("/financas")({
@@ -53,9 +57,15 @@ function FinancePage() {
   const settings = useSettings();
   const days = useAllDays();
   const now = new Date();
-  const ym = monthKey(now);
-  const dim = daysInMonth(now.getFullYear(), now.getMonth());
-  const today = now.getDate();
+  const nowYm = monthKey(now);
+  const [selYm, setSelYm] = useState(nowYm);
+  const ym = selYm;
+  const [sy, sm] = ym.split("-").map(Number);
+  const selIdx = sy * 12 + (sm - 1);
+  const isCurrent = ym === nowYm;
+  const dim = daysInMonth(sy, sm - 1);
+  // Mês passado: todos os dias já passaram. Mês futuro: nenhum ainda.
+  const today = isCurrent ? now.getDate() : ym < nowYm ? dim + 1 : 0;
 
   const allMonthExpenses = useMemo(() => {
     const out: {
@@ -104,7 +114,7 @@ function FinancePage() {
     .map((it) => {
       const [sy, sm] = it.startMonth.split("-").map(Number);
       const startIdx = sy * 12 + (sm - 1);
-      const currentIdx = now.getFullYear() * 12 + now.getMonth();
+      const currentIdx = selIdx;
       const parcelNumber = currentIdx - startIdx + 1; // 1-based
       const perInstallment =
         it.installments > 0 ? it.totalAmount / it.installments : 0;
@@ -120,7 +130,7 @@ function FinancePage() {
   const ongoingInstallments = installmentsList.filter((it) => {
     const [sy, sm] = it.startMonth.split("-").map(Number);
     const startIdx = sy * 12 + (sm - 1);
-    const currentIdx = now.getFullYear() * 12 + now.getMonth();
+    const currentIdx = selIdx;
     return currentIdx - startIdx + 1 <= it.installments;
   });
 
@@ -149,7 +159,7 @@ function FinancePage() {
 
   const perDay = dim > 0 ? disposable / dim : 0;
   // Média para o resto do mês: o que sobrou (sem contar hoje) dividido pelos dias de hoje até o fim.
-  const daysLeft = dim - today + 1;
+  const daysLeft = isCurrent ? dim - today + 1 : 0;
   const avgRestOfMonth = daysLeft > 0 ? (disposable - spentBeforeToday) / daysLeft : 0;
   const allowedToDate = perDay * today;
   const rollingBalance = allowedToDate - spentToDate; // positive = sobra; saldo extra para hoje
@@ -191,6 +201,19 @@ function FinancePage() {
   const [inCat, setInCat] = useState<ExpenseCategory>("Outros");
 
   const [confirmation, setConfirmation] = useState(false);
+
+  const monthRows = useMemo(
+    () =>
+      buildMonthRows({
+        days,
+        incomeEntries,
+        fixedExpenses: settings.fixedExpenses,
+        installments: installmentsList,
+        income: settings.income,
+        currentYm: nowYm,
+      }),
+    [days, incomeEntries, settings.fixedExpenses, installmentsList, settings.income, nowYm],
+  );
 
   function saveTotals(e: React.FormEvent) {
     e.preventDefault();
@@ -258,27 +281,53 @@ function FinancePage() {
             Controle mensal
           </p>
           <h1 className="font-serif text-3xl md:text-5xl mt-2">Finanças</h1>
-          <p className="text-sm text-muted-foreground mt-2 first-letter:uppercase">
-            {now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-label="Mês anterior"
+              onClick={() => setSelYm(shiftYm(ym, -1))}
+              className="rounded-full p-1.5 hover:bg-[color:var(--pink-bg)]/60"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <p className="text-sm min-w-[11rem] text-center first-letter:uppercase">{ymLabel(ym)}</p>
+            <button
+              type="button"
+              aria-label="Próximo mês"
+              onClick={() => setSelYm(shiftYm(ym, 1))}
+              className="rounded-full p-1.5 hover:bg-[color:var(--pink-bg)]/60"
+            >
+              <ChevronRight size={18} />
+            </button>
+            {!isCurrent && (
+              <button
+                type="button"
+                onClick={() => setSelYm(nowYm)}
+                className="ml-1 text-xs underline text-[color:var(--strawberry)]"
+              >
+                voltar para este mês
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Hero — saldo do dia */}
         <div className="card-base border-l-pink p-6 md:p-8 mb-6">
           <p className="text-xs uppercase tracking-wider text-[color:var(--pink)] font-medium">
-            Você pode gastar hoje
+            {isCurrent ? "Você pode gastar hoje" : "Sobrou neste mês"}
           </p>
           <p
             className="font-serif text-5xl md:text-6xl mt-2"
             style={{
               color:
-                totalAvailableToday - spentToday >= 0
+                (isCurrent ? totalAvailableToday - spentToday : disposable - monthSpent) >= 0
                   ? "var(--teal-deep)"
                   : "var(--pink)",
             }}
           >
-            R$ {(totalAvailableToday - spentToday).toFixed(2)}
+            R$ {(isCurrent ? totalAvailableToday - spentToday : disposable - monthSpent).toFixed(2)}
           </p>
+          {isCurrent && (
           <p className="text-sm text-muted-foreground mt-2">
             Limite diário base: <strong>R$ {perDay.toFixed(2)}</strong>
             {" · "}
@@ -292,7 +341,9 @@ function FinancePage() {
               {rollingBalance >= 0 ? "+" : ""}R$ {rollingBalance.toFixed(2)}
             </strong>
           </p>
+          )}
 
+          {isCurrent && (
           <div className="mt-4 rounded-xl bg-[color:var(--matcha-pale)] px-4 py-3">
             <p className="text-xs uppercase tracking-wider text-[color:var(--matcha-deep)] font-medium">
               Média por dia até o fim do mês
@@ -310,6 +361,7 @@ function FinancePage() {
               {daysLeft === 1 ? "Hoje é o último dia do mês." : `Para os ${daysLeft} dias de hoje até o dia ${dim}.`}
             </p>
           </div>
+          )}
 
           <div className="mt-5">
             <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
@@ -340,6 +392,8 @@ function FinancePage() {
         />
 
         <CategoryPie data={byCategory} total={totalMonthSpent} />
+
+        <MonthsSummary rows={monthRows} selectedYm={ym} onSelect={setSelYm} />
 
         {/* Total geral gasto no mês */}
         <div className="card-base border-l-pink-soft p-5 md:p-6 mb-6">
@@ -389,8 +443,14 @@ function FinancePage() {
           <section className="card-base border-l-teal-deep p-5 md:p-6">
             <header className="flex items-center gap-2 mb-4">
               <Wallet size={18} className="text-[color:var(--teal-deep)]" />
-              <h2 className="font-serif text-xl md:text-2xl">Mês atual</h2>
+              <h2 className="font-serif text-xl md:text-2xl">{isCurrent ? "Mês atual" : "Renda deste mês"}</h2>
             </header>
+            {!isCurrent && (
+              <p className="text-xs text-muted-foreground mb-3">
+                A renda digitada aqui vale só para o mês atual. Para meses passados, use as entradas lançadas abaixo.
+              </p>
+            )}
+            <fieldset disabled={!isCurrent} className="contents">
             <form onSubmit={saveTotals} className="space-y-3">
               <label className="block">
                 <span className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -435,6 +495,7 @@ function FinancePage() {
                 )}
               </div>
             </form>
+            </fieldset>
           </section>
 
           {/* Gastos fixos */}
@@ -546,7 +607,7 @@ function FinancePage() {
             {ongoingInstallments.map((it) => {
               const [sy, sm] = it.startMonth.split("-").map(Number);
               const startIdx = sy * 12 + (sm - 1);
-              const currentIdx = now.getFullYear() * 12 + now.getMonth();
+              const currentIdx = selIdx;
               const parcel = currentIdx - startIdx + 1;
               const perInst =
                 it.installments > 0 ? it.totalAmount / it.installments : 0;
