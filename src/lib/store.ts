@@ -121,9 +121,11 @@ export interface Installment {
   id: string;
   desc: string;
   totalAmount: number;
-  installments: number;
-  startMonth: string; // YYYY-MM
+  installments: number; // parcelas que ainda faltam (a partir de startMonth)
+  startMonth: string; // YYYY-MM, primeira parcela que falta
   category?: ExpenseCategory;
+  inicio?: string; // YYYY-MM, mês em que a compra começou
+  parcelasTotal?: number; // total de parcelas da compra
 }
 export interface Settings {
   kcalGoal: number;
@@ -334,14 +336,19 @@ async function hydrate(userId: string) {
       category: (f.categoria as ExpenseCategory) ?? undefined,
     }));
 
-    nextSettings.installments = (parceladas.data ?? []).map((p) => ({
-      id: p.id,
-      desc: p.descricao,
-      totalAmount: Number(p.valor_total),
-      installments: p.total_parcelas,
-      startMonth: p.data_inicio.slice(0, 7),
-      category: (p.categoria as ExpenseCategory) ?? undefined,
-    }));
+    nextSettings.installments = (parceladas.data ?? []).map((p) => {
+      const extra = p as { inicio_compra?: string | null; parcelas_total?: number | null };
+      return {
+        id: p.id,
+        desc: p.descricao,
+        totalAmount: Number(p.valor_total),
+        installments: p.total_parcelas,
+        startMonth: p.data_inicio.slice(0, 7),
+        category: (p.categoria as ExpenseCategory) ?? undefined,
+        inicio: extra.inicio_compra ? String(extra.inicio_compra).slice(0, 7) : undefined,
+        parcelasTotal: extra.parcelas_total ?? undefined,
+      };
+    });
 
     // ----- recurring tasks -----
     nextDb.recurring = (recTasks.data ?? []).map((r) => ({
@@ -1182,20 +1189,34 @@ export const actions = {
       const added = patch.installments.filter((f) => !prevIds.has(f.id));
       const removed = prev.installments.filter((f) => !nextIds.has(f.id));
       if (added.length > 0) {
+        const base = added.map((i) => ({
+          id: i.id,
+          user_id: u,
+          descricao: i.desc,
+          valor_total: i.totalAmount,
+          total_parcelas: i.installments,
+          categoria: i.category ?? null,
+          data_inicio: `${i.startMonth}-01`,
+        }));
+        const withInicio = added.map((i, k) => ({
+          ...base[k],
+          inicio_compra: i.inicio ? `${i.inicio}-01` : null,
+          parcelas_total: i.parcelasTotal ?? null,
+        }));
         supabase
           .from("compras_parceladas")
-          .insert(
-            added.map((i) => ({
-              id: i.id,
-              user_id: u,
-              descricao: i.desc,
-              valor_total: i.totalAmount,
-              total_parcelas: i.installments,
-              categoria: i.category ?? null,
-              data_inicio: `${i.startMonth}-01`,
-            })),
-          )
-          .then(({ error }) => error && toastErr("Compra parcelada", error));
+          .insert(withInicio as never)
+          .then(({ error }) => {
+            if (!error) return;
+            // Se a migration do início ainda não foi aplicada, salva sem as colunas novas.
+            if (/inicio_compra|parcelas_total/i.test(error.message)) {
+              supabase
+                .from("compras_parceladas")
+                .insert(base)
+                .then(({ error: e2 }) => e2 && toastErr("Compra parcelada", e2));
+              toast.error("Falta aplicar no Lovable a migration de início das compras parceladas.");
+            } else toastErr("Compra parcelada", error);
+          });
       }
       for (const r of removed) {
         supabase

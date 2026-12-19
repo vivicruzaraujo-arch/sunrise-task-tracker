@@ -3,6 +3,14 @@
 import { ymFromIndex, ymIndex } from "@/lib/month-summary";
 import type { Installment } from "@/lib/store";
 
+// Parcela atual de uma compra no mês informado (usa o início da compra quando existir).
+export function parcelaNoMes(it: Installment, ym: string): { parcel: number; total: number; inicio: string } {
+  const hasInicio = !!it.inicio && !!it.parcelasTotal;
+  const inicio = hasInicio ? (it.inicio as string) : it.startMonth;
+  const total = hasInicio ? (it.parcelasTotal as number) : it.installments;
+  return { parcel: ymIndex(ym) - ymIndex(inicio) + 1, total, inicio };
+}
+
 export interface ParcelaFatura {
   desc: string;
   amount: number; // valor desta parcela
@@ -75,6 +83,8 @@ export function reconcileInstallments(
       installments: remaining,
       startMonth: ymFromIndex(M + 1),
       category: "Outros",
+      inicio: ymFromIndex(M - (p.atual - 1)),
+      parcelasTotal: p.total,
     });
   }
   return { remove, add };

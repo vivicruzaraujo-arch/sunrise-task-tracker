@@ -31,6 +31,7 @@ import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/in
 import { buildMonthRows, shiftYm, ymLabel, ymShort } from "@/lib/month-summary";
 import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
+import { parcelaNoMes } from "@/lib/parcelas-fatura";
 import { topPixRecipients } from "@/lib/pix";
 import { useShowVoucher } from "@/lib/prefs";
 import { useExpenseCategories } from "@/lib/categories";
@@ -135,10 +136,8 @@ function FinancePage() {
   );
   // Esconde as parcelas já quitadas (que terminaram antes do mês atual)
   const ongoingInstallments = installmentsList.filter((it) => {
-    const [sy, sm] = it.startMonth.split("-").map(Number);
-    const startIdx = sy * 12 + (sm - 1);
-    const currentIdx = selIdx;
-    return currentIdx - startIdx + 1 <= it.installments;
+    const { parcel, total } = parcelaNoMes(it, ym);
+    return parcel <= total;
   });
 
   const { entries: incomeEntries, missingTable: incomeTableMissing } = useIncomeEntries();
@@ -301,6 +300,8 @@ function FinancePage() {
       installments: count,
       startMonth: inStart || ym,
       category: inCat,
+      inicio: inStart || ym,
+      parcelasTotal: count,
     };
     actions.updateSettings({
       installments: [...installmentsList, next],
@@ -657,14 +658,11 @@ function FinancePage() {
               </li>
             )}
             {ongoingInstallments.map((it) => {
-              const [sy, sm] = it.startMonth.split("-").map(Number);
-              const startIdx = sy * 12 + (sm - 1);
-              const currentIdx = selIdx;
-              const parcel = currentIdx - startIdx + 1;
+              const { parcel, total, inicio } = parcelaNoMes(it, ym);
               const perInst =
                 it.installments > 0 ? it.totalAmount / it.installments : 0;
-              const current = Math.min(Math.max(parcel, 0), it.installments);
-              const finished = parcel > it.installments;
+              const current = Math.min(Math.max(parcel, 0), total);
+              const finished = parcel > total;
               const notStarted = parcel < 1;
               const Icon = categoryIcon(it.category);
               return (
@@ -679,12 +677,12 @@ function FinancePage() {
                     <p className="text-sm truncate">{it.desc}</p>
                     <p className="text-xs text-muted-foreground">
                       {it.category ? `${it.category} · ` : ""}
-                      R$ {it.totalAmount.toFixed(2)} em {it.installments}x ·{" "}
+                      R$ {perInst.toFixed(2)} por mês · começou em {ymShort(inicio)} ·{" "}
                       {notStarted
-                        ? `inicia em ${it.startMonth}`
+                        ? `começa em ${ymShort(it.startMonth)}`
                         : finished
-                          ? "quitado"
-                          : `parcela ${current}/${it.installments}`}
+                          ? "quitada"
+                          : `parcela ${current}/${total}`}
                     </p>
                   </div>
                   <span className="text-sm font-medium">
