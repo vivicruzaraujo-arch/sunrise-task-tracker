@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Wallet,
   Plus,
@@ -263,6 +263,10 @@ function FinancePage() {
 
   // Clique numa categoria do gráfico: lista todos os lançamentos dela nos meses escolhidos.
   const [catSel, setCatSel] = useState<string | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (catSel) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [catSel]);
   const catItems = useMemo(() => {
     if (!catSel) return [];
     const out: { key: string; date: string; desc: string; amount: number; tipo: "compra" | "fixo" | "parcela" }[] = [];
@@ -968,7 +972,11 @@ function FinancePage() {
         />
 
         <CategoryPie data={chartCategories} total={chartTotal} selected={catSel} onSelect={setCatSel} />
-        {catSel && <CategoryDetail name={catSel} items={catItems} onClose={() => setCatSel(null)} />}
+        {catSel && (
+          <div ref={detailRef} className="scroll-mt-6">
+            <CategoryDetail name={catSel} items={catItems} onClose={() => setCatSel(null)} />
+          </div>
+        )}
 
         <TopPix month={chartTopPix} all={topPixAll} />
 
