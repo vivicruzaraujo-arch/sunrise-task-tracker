@@ -28,7 +28,7 @@ import {
 } from "@/lib/store";
 import { categoryIcon } from "@/components/sections/FinanceSection";
 import { addIncome, incomeLabel, removeIncome, useIncomeEntries } from "@/lib/income";
-import { buildMonthRows, shiftYm, ymLabel, ymShort } from "@/lib/month-summary";
+import { buildMonthRows, shiftYm, ymIndex, ymLabel, ymShort } from "@/lib/month-summary";
 import { MonthsSummary } from "@/components/MonthsSummary";
 import { TopPix } from "@/components/TopPix";
 import { parcelaNoMes } from "@/lib/parcelas-fatura";
@@ -260,6 +260,37 @@ function FinancePage() {
       ),
     [days, chartSet],
   );
+
+  // Clique numa categoria do gráfico: lista todos os lançamentos dela nos meses escolhidos.
+  const [catSel, setCatSel] = useState<string | null>(null);
+  const catItems = useMemo(() => {
+    if (!catSel) return [];
+    const out: { key: string; date: string; desc: string; amount: number; tipo: "compra" | "fixo" | "parcela" }[] = [];
+    for (const [k, d] of Object.entries(days)) {
+      if (!chartSet.has(k.slice(0, 7))) continue;
+      for (const e of d.expenses) {
+        if (e.method === "vale") continue;
+        if ((e.category || "Outros") !== catSel) continue;
+        out.push({ key: `c-${e.id}`, date: k, desc: e.desc, amount: Number(e.amount) || 0, tipo: "compra" });
+      }
+    }
+    for (const m of chartMonths) {
+      const idx = ymIndex(m);
+      for (const f of settings.fixedExpenses) {
+        if ((f.category || "Outros") !== catSel) continue;
+        out.push({ key: `f-${m}-${f.id}`, date: `${m}-01`, desc: f.desc, amount: Number(f.amount) || 0, tipo: "fixo" });
+      }
+      for (const it of installmentsList) {
+        if ((it.category || "Outros") !== catSel) continue;
+        const parcel = idx - ymIndex(it.startMonth) + 1;
+        if (parcel < 1 || parcel > it.installments) continue;
+        const perInst = it.installments > 0 ? it.totalAmount / it.installments : 0;
+        const pn = parcelaNoMes(it, m);
+        out.push({ key: `p-${m}-${it.id}`, date: `${m}-01`, desc: `${it.desc} · parcela ${pn.parcel}/${pn.total}`, amount: perInst, tipo: "parcela" });
+      }
+    }
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }, [catSel, days, chartSet, chartMonths, settings.fixedExpenses, installmentsList]);
 
   function saveTotals(e: React.FormEvent) {
     e.preventDefault();
@@ -936,7 +967,8 @@ function FinancePage() {
           onChange={setChartMonths}
         />
 
-        <CategoryPie data={chartCategories} total={chartTotal} />
+        <CategoryPie data={chartCategories} total={chartTotal} selected={catSel} onSelect={setCatSel} />
+        {catSel && <CategoryDetail name={catSel} items={catItems} onClose={() => setCatSel(null)} />}
 
         <TopPix month={chartTopPix} all={topPixAll} />
 
@@ -1117,12 +1149,62 @@ const PIE_COLORS = [
   "#D98BA0",
 ];
 
+// Lista de todos os lançamentos da categoria escolhida no gráfico.
+function CategoryDetail({
+  name,
+  items,
+  onClose,
+}: {
+  name: string;
+  items: { key: string; date: string; desc: string; amount: number; tipo: "compra" | "fixo" | "parcela" }[];
+  onClose: () => void;
+}) {
+  const total = items.reduce((s, i) => s + i.amount, 0);
+  const TIPO: Record<string, string> = { compra: "compra", fixo: "fixo", parcela: "parcela" };
+  return (
+    <section className="card-base border-l-teal p-5 md:p-6 mb-6">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-[color:var(--teal-deep)] font-medium">Lançamentos</p>
+          <h3 className="font-serif text-xl mt-0.5">{name}</h3>
+        </div>
+        <div className="text-right">
+          <p className="font-serif text-2xl">R$ {total.toFixed(2)}</p>
+          <button type="button" onClick={onClose} className="text-xs underline text-muted-foreground">
+            fechar
+          </button>
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum lançamento desta categoria nos meses escolhidos.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {items.map((i) => (
+            <li key={i.key} className="flex items-center gap-3 py-2 text-sm">
+              <span className="text-xs text-muted-foreground w-14 tabular-nums shrink-0">
+                {i.tipo === "compra" ? `${i.date.slice(8, 10)}/${i.date.slice(5, 7)}` : ymShort(i.date.slice(0, 7))}
+              </span>
+              <span className="flex-1 min-w-0 truncate">{i.desc}</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground shrink-0">{TIPO[i.tipo]}</span>
+              <span className="font-medium whitespace-nowrap">R$ {i.amount.toFixed(2)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function CategoryPie({
   data,
   total,
+  selected,
+  onSelect,
 }: {
   data: { name: string; value: number }[];
   total: number;
+  selected: string | null;
+  onSelect: (name: string | null) => void;
 }) {
   return (
     <div className="card-base border-l-teal p-5 md:p-6 mb-6">
@@ -1136,9 +1218,23 @@ function CategoryPie({
           <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={95} paddingAngle={2} stroke="none">
+                <Pie
+                  data={data}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={50}
+                  outerRadius={95}
+                  paddingAngle={2}
+                  stroke="none"
+                  onClick={(d: { name?: string }) => onSelect(selected === d?.name ? null : (d?.name ?? null))}
+                  cursor="pointer"
+                >
                   {data.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    <Cell
+                      key={i}
+                      fill={PIE_COLORS[i % PIE_COLORS.length]}
+                      opacity={selected && selected !== data[i].name ? 0.35 : 1}
+                    />
                   ))}
                 </Pie>
                 <Tooltip formatter={(v: number) => `R$ ${v.toFixed(2)}`} />
@@ -1150,12 +1246,20 @@ function CategoryPie({
               const Icon = categoryIcon(d.name);
               const pct = total > 0 ? (d.value / total) * 100 : 0;
               return (
-                <li key={d.name} className="flex items-center gap-2 text-sm">
-                  <span className="h-3 w-3 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                  <Icon size={14} className="text-muted-foreground" />
-                  <span className="flex-1">{d.name}</span>
-                  <span className="text-muted-foreground text-xs">{pct.toFixed(0)}%</span>
-                  <span className="font-medium w-24 text-right">R$ {d.value.toFixed(2)}</span>
+                <li key={d.name}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(selected === d.name ? null : d.name)}
+                    className={`w-full flex items-center gap-2 text-sm rounded-lg px-2 py-1 text-left hover:bg-[color:var(--matcha-pale)]/50 ${
+                      selected === d.name ? "bg-[color:var(--matcha-pale)]" : ""
+                    }`}
+                  >
+                    <span className="h-3 w-3 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                    <Icon size={14} className="text-muted-foreground" />
+                    <span className="flex-1">{d.name}</span>
+                    <span className="text-muted-foreground text-xs">{pct.toFixed(0)}%</span>
+                    <span className="font-medium w-24 text-right">R$ {d.value.toFixed(2)}</span>
+                  </button>
                 </li>
               );
             })}
