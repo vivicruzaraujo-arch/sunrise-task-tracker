@@ -20,7 +20,8 @@ import {
   readTranscript,
   type BankTx,
 } from "@/lib/import-parsers";
-import { getDay, todayKey, useSettings } from "@/lib/store";
+import { actions, getDay, todayKey, useSettings } from "@/lib/store";
+import { parseFaturaParcelas, reconcileInstallments, type FaturaParcelas } from "@/lib/parcelas-fatura";
 
 function nowHHMM() {
   return new Date().toTimeString().slice(0, 5);
@@ -94,10 +95,16 @@ async function imageToBase64(file: File, maxSide = 1280): Promise<{ mediaType: s
 // ---------------------------------------------------------------------------
 // Lista de sugestões com caixinhas para confirmar
 // ---------------------------------------------------------------------------
-type Row = { p: Proposal; on: boolean; note?: string };
+type Row = {
+  p: Proposal;
+  on: boolean;
+  note?: string;
+  parcela?: { atual: number; total: number; ref: string; desc: string; amount: number };
+};
 
 function ReviewList({ rows, setRows, onSaved }: { rows: Row[]; setRows: (r: Row[]) => void; onSaved: () => void }) {
   const today = todayKey();
+  const settings = useSettings();
   const selected = rows.filter((r) => r.on).length;
   if (!rows.length) return null;
   return (
@@ -130,7 +137,18 @@ function ReviewList({ rows, setRows, onSaved }: { rows: Row[]; setRows: (r: Row[
       <button
         disabled={!selected}
         onClick={() => {
-          rows.filter((r) => r.on).forEach((r) => applyProposal(r.p, today));
+          const sel = rows.filter((r) => r.on);
+          sel.forEach((r) => applyProposal(r.p, today));
+          // Parcelas da fatura: viram despesa do mês e recalculam as compras parceladas futuras.
+          const parc = sel.flatMap((r) => (r.parcela ? [r.parcela] : []));
+          if (parc.length) {
+            const { remove, add } = reconcileInstallments(parc, parc[0].ref, settings.installments);
+            if (remove.size || add.length) {
+              actions.updateSettings({
+                installments: [...settings.installments.filter((i) => !remove.has(i.id)), ...add],
+              });
+            }
+          }
           toast.success(`${selected} ${selected === 1 ? "item salvo" : "itens salvos"} ✿`);
           onSaved();
         }}
@@ -446,7 +464,7 @@ function StatementTab({ onDone }: { onDone: () => void }) {
     }
   }
 
-  function applyStatementItems(items: StatementItem[]) {
+  function applyStatementItems(items: StatementItem[], fatura?: FaturaParcelas) {
     const valid = items.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.amount) > 0);
     const outs: ReadTx[] = valid
       .filter((t) => t.direction !== "entrada")
@@ -475,7 +493,17 @@ function StatementTab({ onDone }: { onDone: () => void }) {
       toast("Não encontrei movimentações nesse arquivo. Tente um print mais nítido ou um arquivo melhor.");
     if (outs.length || ins.length)
       toast(`Encontrei ${ins.length} ${ins.length === 1 ? "entrada" : "entradas"} e ${outs.length} ${outs.length === 1 ? "gasto" : "gastos"}.`);
-    setRows([...creditRows(ins, settings.income > 0), ...toRows(outs)]);
+    const ref = fatura?.referencia ?? todayKey();
+    const parcelRows: Row[] = (fatura?.parcelas ?? []).map((p) => {
+      const dup = alreadyLogged({ date: ref, amount: p.amount });
+      return {
+        p: { kind: "expense", desc: p.desc, amount: p.amount, category: "Outros", date: ref, method: "credito" },
+        on: !dup,
+        note: dup ? "já lançado" : `parcela ${p.atual}/${p.total}`,
+        parcela: { atual: p.atual, total: p.total, ref, desc: p.desc, amount: p.amount },
+      };
+    });
+    setRows([...creditRows(ins, settings.income > 0), ...toRows(outs), ...parcelRows]);
   }
 
   async function onPdf(f: File) {
@@ -484,17 +512,19 @@ function StatementTab({ onDone }: { onDone: () => void }) {
     try {
       const pdf = await readPdfStatement(f);
       let items: StatementItem[];
+      let fatura: FaturaParcelas | undefined;
       if (pdf.kind === "text") {
-        // Uma chamada por página: a resposta de um extrato inteiro passa do limite da IA.
+        // Parcelas da fatura saem por regra fixa; o resto vai para a IA, uma chamada por página.
+        fatura = parseFaturaParcelas(pdf.pages);
         const parts = await Promise.all(
-          pdf.pages.map((t) => readStatementText({ data: { text: t.slice(0, 60_000), today: todayKey() } })),
+          fatura.restPages.map((t) => readStatementText({ data: { text: t.slice(0, 60_000), today: todayKey() } })),
         );
         items = parts.flatMap((r) => r.items);
       } else {
         if (pdf.truncated) toast("O PDF tem mais de 6 páginas; li só as 6 primeiras.");
         items = (await readStatementImages({ data: { images: pdf.images, today: todayKey() } })).items;
       }
-      applyStatementItems(items);
+      applyStatementItems(items, fatura);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não consegui ler o PDF.");
     } finally {
