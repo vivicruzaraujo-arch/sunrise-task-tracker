@@ -678,13 +678,22 @@ function FinancePage() {
                     <label className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[color:var(--matcha-pale)] pl-2 pr-1 py-0.5 text-xs text-[color:var(--matcha-deep)]">
                       <select
                         value={it.category ?? "Outros"}
-                        onChange={(ev) =>
+                        onChange={(ev) => {
+                          const cat = ev.target.value as ExpenseCategory;
                           actions.updateSettings({
-                            installments: installmentsList.map((x) =>
-                              x.id === it.id ? { ...x, category: ev.target.value as ExpenseCategory } : x,
-                            ),
-                          })
-                        }
+                            installments: installmentsList.map((x) => (x.id === it.id ? { ...x, category: cat } : x)),
+                          });
+                          // As parcelas já lançadas (ex.: a deste mês) seguem a mesma categoria.
+                          const valorParcela = it.installments > 0 ? it.totalAmount / it.installments : 0;
+                          for (const [key, d] of Object.entries(days)) {
+                            for (const e of d.expenses) {
+                              const mesmaCompra =
+                                e.desc.trim().toLowerCase() === it.desc.trim().toLowerCase() &&
+                                Math.abs((Number(e.amount) || 0) - valorParcela) < 0.01;
+                              if (mesmaCompra && e.category !== cat) actions.updateExpense(key, e.id, { category: cat });
+                            }
+                          }
+                        }}
                         className="bg-transparent outline-none cursor-pointer pr-1"
                         aria-label={`Categoria de ${it.desc}`}
                       >
