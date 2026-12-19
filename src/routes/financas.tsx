@@ -296,6 +296,22 @@ function FinancePage() {
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }, [catSel, days, chartSet, chartMonths, settings.fixedExpenses, installmentsList]);
 
+  // Parcelas já lançadas com "Outros" seguem a categoria da compra parcelada (quando ela tem uma).
+  useEffect(() => {
+    for (const it of installmentsList) {
+      if (!it.category || it.category === "Outros") continue;
+      const valorParcela = it.installments > 0 ? it.totalAmount / it.installments : 0;
+      for (const [key, d] of Object.entries(days)) {
+        for (const e of d.expenses) {
+          const mesmaCompra =
+            e.desc.trim().toLowerCase() === it.desc.trim().toLowerCase() &&
+            Math.abs((Number(e.amount) || 0) - valorParcela) < 0.01;
+          if (mesmaCompra && e.category === "Outros") actions.updateExpense(key, e.id, { category: it.category });
+        }
+      }
+    }
+  }, [settings.installments, days]);
+
   function saveTotals(e: React.FormEvent) {
     e.preventDefault();
     actions.updateSettings({
