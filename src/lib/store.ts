@@ -1188,6 +1188,17 @@ export const actions = {
       const nextIds = new Set(patch.installments.map((f) => f.id));
       const added = patch.installments.filter((f) => !prevIds.has(f.id));
       const removed = prev.installments.filter((f) => !nextIds.has(f.id));
+      const changed = patch.installments.filter((f) => {
+        const old = prev.installments.find((p) => p.id === f.id);
+        return !!old && old.category !== f.category;
+      });
+      for (const f of changed) {
+        supabase
+          .from("compras_parceladas")
+          .update({ categoria: f.category ?? null } as never)
+          .eq("id", f.id)
+          .then(({ error }) => error && toastErr("Categoria da compra parcelada", error));
+      }
       if (added.length > 0) {
         const base = added.map((i) => ({
           id: i.id,

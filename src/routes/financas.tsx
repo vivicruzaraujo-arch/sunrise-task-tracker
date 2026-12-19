@@ -675,8 +675,27 @@ function FinancePage() {
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm truncate">{it.desc}</p>
+                    <label className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[color:var(--matcha-pale)] pl-2 pr-1 py-0.5 text-xs text-[color:var(--matcha-deep)]">
+                      <select
+                        value={it.category ?? "Outros"}
+                        onChange={(ev) =>
+                          actions.updateSettings({
+                            installments: installmentsList.map((x) =>
+                              x.id === it.id ? { ...x, category: ev.target.value as ExpenseCategory } : x,
+                            ),
+                          })
+                        }
+                        className="bg-transparent outline-none cursor-pointer pr-1"
+                        aria-label={`Categoria de ${it.desc}`}
+                      >
+                        {[...categoryOptions, ...(it.category && !categoryOptions.includes(it.category) ? [it.category] : [])].map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <p className="text-xs text-muted-foreground">
-                      {it.category ? `${it.category} · ` : ""}
                       R$ {perInst.toFixed(2)} por mês · começou em {ymShort(inicio)} ·{" "}
                       {notStarted
                         ? `começa em ${ymShort(it.startMonth)}`
