@@ -29,6 +29,13 @@
       "when": 1797285702155,
       "tag": "0003_otimizar_acesso_entradas",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797640448293,
+      "tag": "0004_criar_categorias_gasto",
+      "breakpoints": true
     }
   ]
 }
